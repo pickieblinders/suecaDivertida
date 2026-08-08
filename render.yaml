@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sueca-divertida-server
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: free
