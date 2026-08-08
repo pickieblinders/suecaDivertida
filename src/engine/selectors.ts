@@ -1,4 +1,4 @@
-import { nextPlayer, HandState, PLAYER_IDS, PlayerId, Trick } from './types';
+import { nextPlayer, HandState, PLAYER_IDS, PlayerId, PowerType, Trick } from './types';
 
 /** The two players (never the dealer or the mode-chooser) who blind-swap cards during setup. */
 export function exchangePlayers(hand: HandState): [PlayerId, PlayerId] {
@@ -29,11 +29,32 @@ export function hasSuit(hand: HandState, playerId: PlayerId, suit: string): bool
   return hand.hands[playerId].some((c) => c.suit === suit);
 }
 
+/** True once any active trump suit has actually cut a trick (a player, unable to follow the
+ * led suit, played trump) — the conventional signal that it's now fine to lead trump. */
+export function trumpHasBeenCut(hand: HandState): boolean {
+  const trumpSuits = hand.trump?.history;
+  if (!trumpSuits || trumpSuits.length === 0) return false;
+  for (const trick of hand.tricks) {
+    if (!trick.ledSuit) continue;
+    for (const play of trick.plays) {
+      if (play.effectiveSuit !== trick.ledSuit && trumpSuits.includes(play.effectiveSuit)) return true;
+    }
+  }
+  return false;
+}
+
 /** Cards this player may legally play right now WITHOUT activating a power. */
 export function legalCardIdsWithoutPower(hand: HandState, playerId: PlayerId): string[] {
   const trick = currentTrick(hand);
   const cards = hand.hands[playerId];
   if (!trick || trick.plays.length === 0 || !trick.ledSuit) {
+    // Leading: trump can't open the trick unless it's the only suit left in hand, or trump
+    // has already been cut into at least once this hand.
+    const trumpSuits = hand.trump?.history;
+    if (trumpSuits && trumpSuits.length > 0 && !trumpHasBeenCut(hand)) {
+      const nonTrump = cards.filter((c) => !trumpSuits.includes(c.suit));
+      if (nonTrump.length > 0) return nonTrump.map((c) => c.id);
+    }
     return cards.map((c) => c.id);
   }
   const ledSuit = trick.ledSuit;
@@ -51,6 +72,25 @@ export function requiresOurosToPlay(hand: HandState, playerId: PlayerId, cardId:
 export function unusedPower(hand: HandState, playerId: PlayerId) {
   const p = hand.powers[playerId];
   return p && !p.used ? p : null;
+}
+
+/** Detects a power flipping from unused to used between two hand snapshots of the SAME hand
+ * (e.g. across renders, or across a bot's applied action) — used to surface a "power used"
+ * notification and to pace bot timing so the reveal is actually noticeable. Returns the player
+ * and the concrete power (Joker resolves to whatever it was used as) or null if nothing changed. */
+export function powerJustActivated(
+  prev: HandState | null,
+  next: HandState
+): { playerId: PlayerId; power: PowerType } | null {
+  if (!prev) return null;
+  for (const playerId of PLAYER_IDS) {
+    const before = prev.powers[playerId];
+    const after = next.powers[playerId];
+    if (after?.used && !before?.used) {
+      return { playerId, power: after.usedAs ?? after.power };
+    }
+  }
+  return null;
 }
 
 /** Every seat with an actionable decision pending right now (usually one, but card exchange

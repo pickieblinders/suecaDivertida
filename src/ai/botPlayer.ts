@@ -69,11 +69,18 @@ function chooseExchange(hand: HandState, playerId: PlayerId): HandAction {
   return { type: 'SUBMIT_EXCHANGE', playerId, cardIds };
 }
 
-function isOnSweepPace(hand: HandState, playerId: PlayerId): boolean {
+/** Deliberately conservative: a lucky first trick or two proves nothing, and committing to
+ * "try to win everything" too early is exactly the bug that made hard bots chase points in
+ * Invertida. Only bite once the team has won *every* trick past the halfway point AND every
+ * card left in hand is a guaranteed winner (trump, or provably the highest unseen card of its
+ * suit) — real evidence, not optimism. */
+function isOnSweepPace(hand: HandState, playerId: PlayerId, unseen: PlayingCard[]): boolean {
   const resolved = hand.tricks.filter((t) => t.winnerId !== null);
-  if (resolved.length === 0) return false;
+  if (resolved.length < 5) return false;
   const myTeam = teamOf(playerId);
-  return resolved.every((t) => teamOf(t.winnerId!) === myTeam);
+  if (!resolved.every((t) => teamOf(t.winnerId!) === myTeam)) return false;
+  const activeTrump = hand.trump?.history ?? [];
+  return hand.hands[playerId].every((c) => activeTrump.includes(c.suit) || isCurrentlyHighestOfSuit(c, unseen));
 }
 
 function choosePlay(hand: HandState, playerId: PlayerId, profile: DifficultyProfile, rng: () => number): HandAction {
@@ -88,9 +95,8 @@ function choosePlay(hand: HandState, playerId: PlayerId, profile: DifficultyProf
     return { type: 'PLAY_CARD', playerId, cardId: card.id };
   }
 
-  const unseen = profile.countCards ? remainingUnseenCards(hand, playerId) : [];
-  const wantsToWin =
-    mode === 'normal' ? true : profile.huntsForSweep && isOnSweepPace(hand, playerId);
+  const unseen = profile.countCards || profile.huntsForSweep ? remainingUnseenCards(hand, playerId) : [];
+  const wantsToWin = mode === 'normal' ? true : profile.huntsForSweep && isOnSweepPace(hand, playerId, unseen);
 
   let chosenCard: PlayingCard;
 

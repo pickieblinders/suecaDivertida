@@ -15,9 +15,9 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { GameControllerProvider, useGame } from './src/state/GameController';
 import { OnlineGameControllerProvider, useOnlineRoom } from './src/state/OnlineGameController';
 
-// Default multiplayer server for local testing (same machine / same Wi-Fi). Change this to a
-// deployed server's wss:// URL to play over the internet.
-const DEFAULT_SERVER_URL = 'ws://localhost:8787';
+// Deployed on Render (see render.yaml). Falls back to the local dev server only if explicitly
+// overridden — most testing (including from the Expo web build) should hit the real deployment.
+const DEFAULT_SERVER_URL = 'wss://sueca-divertida-server.onrender.com';
 
 type Nav = 'home' | 'settings' | 'rules' | 'online';
 

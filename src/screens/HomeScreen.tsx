@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Difficulty } from '../ai/types';
@@ -17,7 +17,7 @@ interface HomeScreenProps {
 
 export function HomeScreen({ onOpenRules, onOpenSettings, onOpenOnline }: HomeScreenProps) {
   const { t } = useTranslation();
-  const { settings, updateSettings, startMatch } = useGame();
+  const { settings, updateSettings, startMatch, hasSavedSession, resumeSession } = useGame();
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -26,7 +26,17 @@ export function HomeScreen({ onOpenRules, onOpenSettings, onOpenOnline }: HomeSc
         <Text style={styles.subtitle}>{t('home.subtitle')}</Text>
 
         <View style={styles.card}>
-          <Text style={styles.sectionLabel}>{t('home.difficulty')}</Text>
+          <Text style={styles.sectionLabel}>{t('home.playerName')}</Text>
+          <TextInput
+            style={styles.textInput}
+            value={settings.playerName}
+            onChangeText={(text) => updateSettings({ playerName: text })}
+            placeholder={t('home.playerNamePlaceholder')}
+            placeholderTextColor="#ffffff60"
+            maxLength={20}
+          />
+
+          <Text style={[styles.sectionLabel, { marginTop: 18 }]}>{t('home.difficulty')}</Text>
           <View style={styles.optionRow}>
             {DIFFICULTIES.map((d) => (
               <Pressable
@@ -59,6 +69,12 @@ export function HomeScreen({ onOpenRules, onOpenSettings, onOpenOnline }: HomeSc
           <Text style={styles.primaryButtonText}>{t('home.startMatch')}</Text>
         </Pressable>
 
+        {hasSavedSession && (
+          <Pressable style={styles.resumeButton} onPress={resumeSession}>
+            <Text style={styles.resumeButtonText}>{t('home.resumeSession')}</Text>
+          </Pressable>
+        )}
+
         <Pressable style={styles.onlineButton} onPress={onOpenOnline}>
           <Text style={styles.onlineButtonText}>Jogar Online</Text>
         </Pressable>
@@ -87,6 +103,14 @@ const styles = StyleSheet.create({
   subtitle: { color: '#cfcfcf', fontSize: 14, textAlign: 'center', marginTop: 6, marginBottom: 28 },
   card: { backgroundColor: '#ffffff10', borderRadius: 16, padding: 20, width: '100%', maxWidth: 420 },
   sectionLabel: { color: '#fff', fontWeight: '700', fontSize: 14, marginBottom: 10 },
+  textInput: {
+    backgroundColor: '#ffffff14',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    color: '#fff',
+    fontSize: 15,
+  },
   optionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   pill: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: '#ffffff14' },
   pillActive: { backgroundColor: '#f4c542' },
@@ -94,6 +118,8 @@ const styles = StyleSheet.create({
   pillTextActive: { color: '#1a1a1a' },
   primaryButton: { backgroundColor: '#f4c542', borderRadius: 12, paddingVertical: 16, paddingHorizontal: 48, marginTop: 28 },
   primaryButtonText: { color: '#1a1a1a', fontWeight: '800', fontSize: 17 },
+  resumeButton: { marginTop: 10 },
+  resumeButtonText: { color: '#f4c542', fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' },
   onlineButton: {
     borderRadius: 12,
     paddingVertical: 14,

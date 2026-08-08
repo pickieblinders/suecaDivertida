@@ -43,15 +43,21 @@ export function HandResultModal() {
 
           {result.nonUseBonuses.length > 0 && (
             <View style={styles.bonusList}>
-              {result.nonUseBonuses.map((b) => (
-                <Text key={b.playerId} style={styles.bonusLine}>
-                  {t('results.nonUseBonus', {
-                    name: b.playerId === humanPlayerId ? t('common.you') : (seatNames?.[b.playerId] ?? `Bot ${b.playerId}`),
-                    power: t(`powers.${b.power}.name`),
-                    bonus: b.bonus,
-                  })}
-                </Text>
-              ))}
+              {result.nonUseBonuses.map((b) =>
+                b.playerId === humanPlayerId ? (
+                  <Text key={b.playerId} style={styles.bonusLine}>
+                    {t('results.nonUseBonusYou', { power: t(`powers.${b.power}.name`), bonus: b.bonus })}
+                  </Text>
+                ) : (
+                  <Text key={b.playerId} style={styles.bonusLine}>
+                    {t('results.nonUseBonusOther', {
+                      name: seatNames?.[b.playerId] ?? `Bot ${b.playerId}`,
+                      power: t(`powers.${b.power}.name`),
+                      bonus: b.bonus,
+                    })}
+                  </Text>
+                )
+              )}
             </View>
           )}
 

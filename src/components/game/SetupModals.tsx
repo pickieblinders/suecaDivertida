@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { exchangePlayers, nextPlayer } from '../../engine';
 import { useGame } from '../../state/GameController';
+import { sortedForDisplay } from '../cardSort';
 import { Card } from '../Card';
 import { sharedStyles as s } from './sharedStyles';
 
@@ -12,7 +13,7 @@ export function SecretTrumpModal() {
   const { match, dispatch, humanPlayerId } = useGame();
   const hand = match?.hand ?? null;
   const visible = !!hand && hand.phase === 'secretTrump' && hand.dealerId === humanPlayerId;
-  const myCards = hand?.hands[humanPlayerId];
+  const myCards = hand?.hands[humanPlayerId] ? sortedForDisplay(hand.hands[humanPlayerId]) : undefined;
 
   return (
     <Modal visible={visible} transparent animationType="none">
@@ -71,7 +72,7 @@ export function ExchangeModal() {
   const { match, dispatch, humanPlayerId } = useGame();
   const hand = match?.hand ?? null;
   const [selected, setSelected] = useState<string[]>([]);
-  const myCards = hand?.hands[humanPlayerId];
+  const myCards = hand?.hands[humanPlayerId] ? sortedForDisplay(hand.hands[humanPlayerId]) : undefined;
 
   const isParticipant = !!hand && exchangePlayers(hand).includes(humanPlayerId);
   const alreadySubmitted = !!hand && !!hand.exchangeSubmissions[humanPlayerId];

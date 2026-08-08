@@ -3,11 +3,13 @@ import { Difficulty } from '../src/ai/types';
 import {
   createMatch,
   HandAction,
+  HandState,
   matchReducer,
   MatchState,
   pendingActors,
   PLAYER_IDS,
   PlayerId,
+  powerJustActivated,
   randomSeed,
 } from '../src/engine';
 import { SeatInfo } from '../src/net/protocol';
@@ -21,6 +23,9 @@ interface Seat {
 }
 
 const BOT_DELAY_MS = 900;
+/** Extra breathing room after a power was just used so every connected client's "power used"
+ * toast is actually noticeable before the next bot acts. */
+const POWER_REVEAL_DELAY_MS = 1900;
 const BOT_DIFFICULTY: Difficulty = 'medio';
 
 function randomToken(): string {
@@ -37,6 +42,7 @@ export class Room {
   seats: Seat[];
   match: MatchState | null = null;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
+  private prevHand: HandState | null = null;
   private readonly onChange: () => void;
 
   constructor(code: string, targetPoints: number, onChange: () => void) {
@@ -126,8 +132,13 @@ export class Room {
       clearTimeout(this.botTimer);
       this.botTimer = null;
     }
-    if (!this.match || !this.match.hand) return;
+    if (!this.match || !this.match.hand) {
+      this.prevHand = null;
+      return;
+    }
     const hand = this.match.hand;
+    const delay = powerJustActivated(this.prevHand, hand) ? POWER_REVEAL_DELAY_MS : BOT_DELAY_MS;
+    this.prevHand = hand;
 
     if (hand.phase === 'handScoring' && hand.result === null) {
       this.botTimer = setTimeout(() => {
@@ -135,7 +146,7 @@ export class Room {
         this.match = matchReducer(this.match, { type: 'RESOLVE_TIE_BREAK', pick: Math.random() < 0.5 ? 0 : 1 });
         this.onChange();
         this.scheduleBotIfNeeded();
-      }, BOT_DELAY_MS);
+      }, delay);
       return;
     }
 
@@ -154,6 +165,6 @@ export class Room {
       this.match = matchReducer(this.match, action);
       this.onChange();
       this.scheduleBotIfNeeded();
-    }, BOT_DELAY_MS);
+    }, delay);
   }
 }

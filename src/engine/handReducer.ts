@@ -2,7 +2,7 @@ import { HandAction } from './actions';
 import { dealPowers } from './handSetup';
 import { shiftedRank } from './ranking';
 import { computeHandResult, handNeedsTieBreak } from './scoring';
-import { currentTrick, exchangePlayers, unusedPower, whoseTurn } from './selectors';
+import { currentTrick, exchangePlayers, legalCardIdsWithoutPower, unusedPower, whoseTurn } from './selectors';
 import { resolveTrickWinner } from './trickResolution';
 import {
   HandState,
@@ -185,13 +185,7 @@ function playCard(
 }
 
 function legalWithoutPowerCheck(hand: HandState, playerId: PlayerId, cardId: string): boolean {
-  const trick = currentTrick(hand);
-  const cards = hand.hands[playerId];
-  const card = findCard(cards, cardId);
-  if (!trick || trick.plays.length === 0 || !trick.ledSuit) return true;
-  const hasLed = cards.some((c) => c.suit === trick.ledSuit);
-  if (!hasLed) return true;
-  return card.suit === trick.ledSuit;
+  return legalCardIdsWithoutPower(hand, playerId).includes(cardId);
 }
 
 function activatePaus(hand: HandState, playerId: PlayerId, asJoker: boolean): HandState {

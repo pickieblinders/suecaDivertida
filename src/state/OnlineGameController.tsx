@@ -136,16 +136,19 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
 
     return {
       match,
-      settings: { difficulty: 'medio', targetPoints: room.targetPoints },
+      settings: { difficulty: 'medio', targetPoints: room.targetPoints, playerName: seatNames[you] ?? '' },
       humanPlayerId: you,
       isHost: you === room.hostPlayerId,
       seatNames,
+      isOnline: true,
       startMatch: leaveRoom,
       dispatch: dispatchOnline,
       continueMatch: continueMatchOnline,
       backToMenu: leaveRoom,
       updateSettings: () => {},
       awaitingBot: false,
+      hasSavedSession: false,
+      resumeSession: () => {},
     };
   }, [you, room, match, leaveRoom, dispatchOnline, continueMatchOnline]);
 

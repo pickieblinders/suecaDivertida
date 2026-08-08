@@ -1,22 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HandState, legalCardIdsWithoutPower, PlayerId, PowerActivation, teamOf, unusedPower, whoseTurn } from '../engine';
+import { HandState, legalCardIdsWithoutPower, PlayerId, powerJustActivated, PowerActivation, PowerType, teamOf, Trick, unusedPower, whoseTurn } from '../engine';
+import { sortedForDisplay } from '../components/cardSort';
+import { BackMenuModal } from '../components/game/BackMenuModal';
 import { CopasModal, OurosModal } from '../components/game/PlayPowerModal';
 import { EspadasWindowModal } from '../components/game/EspadasWindowModal';
+import { GameLogModal } from '../components/game/GameLogModal';
 import { Hand } from '../components/game/Hand';
 import { HandResultModal } from '../components/game/HandResultModal';
 import { MatchResultModal } from '../components/game/MatchResultModal';
 import { OpponentSeat } from '../components/game/OpponentSeat';
 import { PausWindowModal } from '../components/game/PausWindowModal';
 import { PowerBadge } from '../components/game/PowerBadge';
+import { PowerInfoModal } from '../components/game/PowerInfoModal';
+import { PowerToast } from '../components/game/PowerToast';
 import { ExchangeModal, ModeChoiceModal, SecretTrumpModal } from '../components/game/SetupModals';
 import { TrickArea } from '../components/game/TrickArea';
 import { useGame } from '../state/GameController';
 
 const SUIT_SYMBOL: Record<string, string> = { paus: '♣', ouros: '♦', copas: '♥', espadas: '♠' };
+const LAST_TRICK_AUTO_HOLD_MS = 2600;
+const POWER_TOAST_MS = 2000;
 
 function seatPositions(me: PlayerId): Record<PlayerId, 'top' | 'left' | 'right' | 'bottom'> {
   const positions = {} as Record<PlayerId, 'top' | 'left' | 'right' | 'bottom'>;
@@ -34,11 +41,58 @@ function cardCountOf(hands: HandState['hands'], playerId: PlayerId): number {
 
 export function GameScreen() {
   const { t } = useTranslation();
-  const { match, dispatch, backToMenu, humanPlayerId, seatNames } = useGame();
+  const { match, dispatch, backToMenu, humanPlayerId, seatNames, isOnline, saveSession } = useGame();
   const [powerUI, setPowerUI] = useState<'ouros' | 'copas' | null>(null);
   const [pendingActivation, setPendingActivation] = useState<PowerActivation | null>(null);
+  const [showLastTrick, setShowLastTrick] = useState(false);
+  const [powerInfoVisible, setPowerInfoVisible] = useState(false);
+  const [backMenuVisible, setBackMenuVisible] = useState(false);
+  const [logVisible, setLogVisible] = useState(false);
+  const [powerToast, setPowerToast] = useState<{ playerId: PlayerId; power: PowerType } | null>(null);
+  const resolvedTrickCount = useRef(0);
+  const autoHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const powerToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevHandRef = useRef<HandState | null>(null);
 
   const hand = match?.hand ?? null;
+  const lastCompletedTrick: Trick | null = hand ? [...hand.tricks].reverse().find((t) => t.winnerId !== null) ?? null : null;
+  const resolvedCount = hand ? hand.tricks.filter((t) => t.winnerId !== null).length : 0;
+
+  useEffect(() => {
+    if (resolvedCount > resolvedTrickCount.current) {
+      setShowLastTrick(true);
+      if (autoHideTimer.current) clearTimeout(autoHideTimer.current);
+      autoHideTimer.current = setTimeout(() => {
+        setShowLastTrick(false);
+        autoHideTimer.current = null;
+      }, LAST_TRICK_AUTO_HOLD_MS);
+    }
+    resolvedTrickCount.current = resolvedCount;
+  }, [resolvedCount]);
+
+  useEffect(() => {
+    if (hand) {
+      const activated = powerJustActivated(prevHandRef.current, hand);
+      if (activated) {
+        setPowerToast(activated);
+        if (powerToastTimer.current) clearTimeout(powerToastTimer.current);
+        powerToastTimer.current = setTimeout(() => {
+          setPowerToast(null);
+          powerToastTimer.current = null;
+        }, POWER_TOAST_MS);
+      }
+    }
+    prevHandRef.current = hand;
+  }, [hand]);
+
+  const toggleLastTrick = () => {
+    if (autoHideTimer.current) {
+      clearTimeout(autoHideTimer.current);
+      autoHideTimer.current = null;
+    }
+    setShowLastTrick((v) => !v);
+  };
+
   if (!match || !hand) return null;
 
   const humanTeam = teamOf(humanPlayerId);
@@ -50,7 +104,7 @@ export function GameScreen() {
   const trumpKnown = !!hand.trump && (hand.dealerId === humanPlayerId || !['secretTrump', 'modeChoice', 'cardExchange'].includes(hand.phase));
   const activeTrump = hand.trump ? hand.trump.history[hand.trump.history.length - 1] : null;
 
-  const baseLegal = new Set(hand.phase === 'playing' ? legalCardIdsWithoutPower(hand, humanPlayerId) : []);
+  const baseLegal = new Set(isHumanTurn ? legalCardIdsWithoutPower(hand, humanPlayerId) : []);
   if (pendingActivation && (pendingActivation.type === 'copas' || pendingActivation.type === 'joker-copas')) {
     baseLegal.delete(pendingActivation.giveCardId);
   }
@@ -65,12 +119,6 @@ export function GameScreen() {
     setPendingActivation(null);
   };
 
-  const confirmBack = () => {
-    Alert.alert(t('results.backToMenu'), undefined, [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('common.confirm'), style: 'destructive', onPress: backToMenu },
-    ]);
-  };
 
   const positions = seatPositions(humanPlayerId);
   const rightId = ((humanPlayerId + 1) % 4) as PlayerId;
@@ -81,7 +129,7 @@ export function GameScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.hud}>
-        <Pressable onPress={confirmBack} hitSlop={8}>
+        <Pressable onPress={() => setBackMenuVisible(true)} hitSlop={8}>
           <Text style={styles.backButton}>‹</Text>
         </Pressable>
         <View style={styles.hudCenter}>
@@ -90,11 +138,32 @@ export function GameScreen() {
             {match.matchScore[humanTeam]} - {match.matchScore[opponentTeam]}
           </Text>
         </View>
-        <View style={styles.hudTrump}>
-          <Text style={styles.hudLabel}>{t('game.trump')}</Text>
-          <Text style={styles.hudTrumpValue}>{trumpKnown && activeTrump ? SUIT_SYMBOL[activeTrump] : '?'}</Text>
+        <View style={styles.hudRight}>
+          {hand.mode && (
+            <View style={styles.hudMode}>
+              <Text style={styles.hudLabel}>{t('game.mode')}</Text>
+              <Text style={[styles.hudModeValue, hand.mode === 'invertida' && styles.hudModeValueInvertida]}>
+                {hand.mode === 'normal' ? t('game.modeShortNormal') : t('game.modeShortInvertida')}
+              </Text>
+            </View>
+          )}
+          <View style={styles.hudTrump}>
+            <Text style={styles.hudLabel}>{t('game.trump')}</Text>
+            <Text style={styles.hudTrumpValue}>{trumpKnown && activeTrump ? SUIT_SYMBOL[activeTrump] : '?'}</Text>
+          </View>
+          <Pressable onPress={() => setLogVisible(true)} hitSlop={8}>
+            <Text style={styles.logButton}>📜</Text>
+          </Pressable>
         </View>
       </View>
+
+      {powerToast && (
+        <PowerToast
+          name={seatName(powerToast.playerId)}
+          power={powerToast.power}
+          isYou={powerToast.playerId === humanPlayerId}
+        />
+      )}
 
       <View style={styles.topSeat}>
         <OpponentSeat name={seatName(topId)} cardCount={cardCountOf(hand.hands, topId)} power={hand.powers[topId]} isTurn={turn === topId} orientation="top" />
@@ -102,12 +171,26 @@ export function GameScreen() {
 
       <View style={styles.middleRow}>
         <OpponentSeat name={seatName(leftId)} cardCount={cardCountOf(hand.hands, leftId)} power={hand.powers[leftId]} isTurn={turn === leftId} orientation="left" />
-        <TrickArea plays={currentTrickPlays(hand)} positions={positions} trumpSuit={trumpKnown ? activeTrump : null} />
+        <View>
+          {showLastTrick && <Text style={styles.lastTrickTag}>{t('game.lastTrickTag')}</Text>}
+          <TrickArea
+            plays={showLastTrick && lastCompletedTrick ? lastCompletedTrick.plays : currentTrickPlays(hand)}
+            positions={positions}
+            trumpSuit={trumpKnown ? activeTrump : null}
+          />
+        </View>
         <OpponentSeat name={seatName(rightId)} cardCount={cardCountOf(hand.hands, rightId)} power={hand.powers[rightId]} isTurn={turn === rightId} orientation="right" />
       </View>
 
       <View style={styles.statusRow}>
         <Text style={styles.statusText}>{isHumanTurn ? t('game.yourTurn') : turn !== null ? t('game.waitingFor', { name: seatName(turn) }) : ''}</Text>
+        {lastCompletedTrick && (
+          <Pressable onPress={toggleLastTrick} style={styles.lastTrickButton} hitSlop={6}>
+            <Text style={styles.lastTrickButtonText}>
+              {showLastTrick ? t('game.viewCurrentTrick') : t('game.viewLastTrick')}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {isHumanTurn && power && (power.power === 'ouros' || power.power === 'copas' || power.power === 'joker') && (
@@ -121,10 +204,11 @@ export function GameScreen() {
       )}
 
       <View style={styles.bottomBar}>
-        <View style={styles.yourPowerRow}>
+        <Pressable style={styles.yourPowerRow} onPress={() => power && setPowerInfoVisible(true)} hitSlop={4}>
           <Text style={styles.hudLabel}>{t('game.yourPower')}</Text>
           <PowerBadge power={power} reveal />
-        </View>
+          {power && <Text style={styles.infoHint}>ⓘ</Text>}
+        </Pressable>
         <Hand cards={ownHandCards(hand, humanPlayerId)} legalIds={baseLegal} onSelect={playCard} />
       </View>
 
@@ -135,6 +219,29 @@ export function GameScreen() {
       <EspadasWindowModal />
       <HandResultModal />
       <MatchResultModal />
+      <PowerInfoModal visible={powerInfoVisible} power={power} mode={hand.mode} onClose={() => setPowerInfoVisible(false)} />
+      <BackMenuModal
+        visible={backMenuVisible}
+        canSave={!isOnline && !!saveSession}
+        onReturn={() => {
+          setBackMenuVisible(false);
+          backToMenu();
+        }}
+        onSave={() => {
+          saveSession?.();
+          setBackMenuVisible(false);
+          backToMenu();
+        }}
+        onClose={() => setBackMenuVisible(false)}
+      />
+      <GameLogModal
+        visible={logVisible}
+        match={match}
+        hand={hand}
+        humanPlayerId={humanPlayerId}
+        seatName={seatName}
+        onClose={() => setLogVisible(false)}
+      />
 
       <OurosModal
         visible={powerUI === 'ouros'}
@@ -165,7 +272,7 @@ function currentTrickPlays(hand: HandState | null) {
 
 function ownHandCards(hand: HandState, playerId: PlayerId) {
   const v = hand.hands[playerId] as unknown;
-  return Array.isArray(v) ? v : [];
+  return Array.isArray(v) ? sortedForDisplay(v) : [];
 }
 
 function PowerOfferRow({
@@ -223,15 +330,37 @@ const styles = StyleSheet.create({
   hudCenter: { alignItems: 'center' },
   hudText: { color: '#cfcfcf', fontSize: 12 },
   hudScore: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  hudTrump: { alignItems: 'center', width: 40 },
+  hudRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  hudTrump: { alignItems: 'center', width: 34 },
+  hudMode: { alignItems: 'center', width: 56 },
   hudLabel: { color: '#cfcfcf', fontSize: 11 },
   hudTrumpValue: { color: '#f4c542', fontSize: 20, fontWeight: '800' },
+  logButton: { fontSize: 20 },
+  hudModeValue: { color: '#4caf7d', fontSize: 13, fontWeight: '800' },
+  hudModeValueInvertida: { color: '#e08383' },
   topSeat: { alignItems: 'center' },
   middleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
-  statusRow: { alignItems: 'center', paddingVertical: 2 },
+  statusRow: { alignItems: 'center', paddingVertical: 2, gap: 2 },
   statusText: { color: '#f4c542', fontWeight: '700', fontSize: 13 },
+  lastTrickTag: {
+    position: 'absolute',
+    top: -16,
+    alignSelf: 'center',
+    color: '#f4c542',
+    fontSize: 11,
+    fontWeight: '700',
+    zIndex: 1,
+  },
+  lastTrickButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    backgroundColor: '#ffffff14',
+  },
+  lastTrickButtonText: { color: '#cfcfcf', fontSize: 11, fontWeight: '600' },
   bottomBar: { paddingBottom: 4 },
   yourPowerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center', marginBottom: 2 },
+  infoHint: { color: '#cfcfcf', fontSize: 12 },
   powerOffer: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 4 },
   powerOfferButton: { backgroundColor: '#f4c542', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
   powerOfferButtonText: { color: '#1a1a1a', fontWeight: '700', fontSize: 13 },

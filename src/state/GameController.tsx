@@ -6,23 +6,57 @@ import { Difficulty } from '../ai/types';
 import {
   createMatch,
   HandAction,
+  HandState,
   matchReducer,
   MatchState,
   pendingActors,
   PlayerId,
+  powerJustActivated,
   randomSeed,
 } from '../engine';
 
 export const HUMAN_PLAYER_ID: PlayerId = 0;
-const BOT_DELAY_MS = 700;
+const BOT_DELAY_MS = 900;
+/** Extra breathing room after a power was just used so the on-screen "power used" toast is
+ * actually noticeable before the next bot acts, instead of being instantly buried. */
+const POWER_REVEAL_DELAY_MS = 1900;
 const SETTINGS_KEY = 'sueca-divertida:settings';
+const SESSION_KEY = 'sueca-divertida:session';
+
+export const BOT_NAME_POOL = ['Pai', 'Néné', 'Picado', 'Tiago', 'CC', 'Só Ricardo', 'Marco', 'Saraiva', 'Jorge'];
 
 export interface Settings {
   difficulty: Difficulty;
   targetPoints: number;
+  playerName: string;
 }
 
-const DEFAULT_SETTINGS: Settings = { difficulty: 'medio', targetPoints: 4 };
+const DEFAULT_SETTINGS: Settings = { difficulty: 'medio', targetPoints: 4, playerName: '' };
+
+function pickBotNames(count: number, excludeName: string): string[] {
+  const excluded = excludeName.trim().toLocaleLowerCase();
+  const pool = BOT_NAME_POOL.filter((n) => n.toLocaleLowerCase() !== excluded);
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, count);
+}
+
+/** The UI only ever offers legal moves, but timing races (a tap landing just as a bot's move
+ * resolves) can still produce a stale/invalid action. Rather than let matchReducer's throw
+ * crash the whole tree, treat it as a no-op — the UI will already have moved on by the next
+ * render, so the tap is simply dropped instead of surfaced as an error. */
+function safeApply(prev: MatchState, action: Parameters<typeof matchReducer>[1]): MatchState {
+  try {
+    return matchReducer(prev, action);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('Ignored invalid game action:', action, err instanceof Error ? err.message : err);
+    return prev;
+  }
+}
 
 export interface GameContextValue {
   match: MatchState | null;
@@ -32,12 +66,26 @@ export interface GameContextValue {
   isHost: boolean;
   /** Real player names by seat, for online play; undefined locally (GameScreen falls back to "Bot N"). */
   seatNames?: Record<PlayerId, string>;
+  /** False for the local (vs bots) game — online sessions live on the server and can't be
+   * paused/saved client-side, so the back menu hides that option when this is true. */
+  isOnline: boolean;
   startMatch: () => void;
   dispatch: (action: HandAction) => void;
   continueMatch: () => void;
   backToMenu: () => void;
   updateSettings: (partial: Partial<Settings>) => void;
   awaitingBot: boolean;
+  /** Persists the in-progress local match so it can be resumed later. Undefined online. */
+  saveSession?: () => void;
+  hasSavedSession: boolean;
+  resumeSession: () => void;
+}
+
+interface SavedSession {
+  match: MatchState;
+  seatNames: Record<PlayerId, string>;
+  difficulty: Difficulty;
+  targetPoints: number;
 }
 
 /** Exported so OnlineGameController can provide a value of the same shape to this same
@@ -48,6 +96,8 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
   const [match, setMatch] = useState<MatchState | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [seatNames, setSeatNames] = useState<Record<PlayerId, string> | undefined>(undefined);
+  const [hasSavedSession, setHasSavedSession] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(SETTINGS_KEY).then((raw) => {
@@ -60,6 +110,7 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
       }
       setSettingsLoaded(true);
     });
+    AsyncStorage.getItem(SESSION_KEY).then((raw) => setHasSavedSession(!!raw));
   }, []);
 
   const updateSettings = useCallback((partial: Partial<Settings>) => {
@@ -72,40 +123,87 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
 
   const startMatch = useCallback(() => {
     const dealerId = Math.floor(Math.random() * 4) as PlayerId;
+    const humanName = settings.playerName.trim() || 'Tu';
+    const botNames = pickBotNames(3, humanName);
+    const names = {} as Record<PlayerId, string>;
+    names[HUMAN_PLAYER_ID] = humanName;
+    let i = 0;
+    for (let p = 0; p < 4; p++) {
+      if (p === HUMAN_PLAYER_ID) continue;
+      names[p as PlayerId] = botNames[i++];
+    }
+    setSeatNames(names);
     setMatch(createMatch(dealerId, settings.targetPoints, randomSeed()));
-  }, [settings.targetPoints]);
+  }, [settings.targetPoints, settings.playerName]);
 
   const backToMenu = useCallback(() => setMatch(null), []);
 
+  const saveSession = useCallback(() => {
+    setMatch((prev) => {
+      if (!prev) return prev;
+      const saved: SavedSession = {
+        match: prev,
+        seatNames: seatNames ?? ({} as Record<PlayerId, string>),
+        difficulty: settings.difficulty,
+        targetPoints: settings.targetPoints,
+      };
+      AsyncStorage.setItem(SESSION_KEY, JSON.stringify(saved)).catch(() => {});
+      setHasSavedSession(true);
+      return prev;
+    });
+  }, [seatNames, settings.difficulty, settings.targetPoints]);
+
+  const resumeSession = useCallback(() => {
+    AsyncStorage.getItem(SESSION_KEY).then((raw) => {
+      if (!raw) return;
+      try {
+        const saved: SavedSession = JSON.parse(raw);
+        setSeatNames(saved.seatNames);
+        setSettings((prev) => ({ ...prev, difficulty: saved.difficulty, targetPoints: saved.targetPoints }));
+        setMatch(saved.match);
+      } catch {
+        // ignore a corrupt saved session
+      }
+      AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
+      setHasSavedSession(false);
+    });
+  }, []);
+
   const dispatch = useCallback((action: HandAction) => {
-    setMatch((prev) => (prev ? matchReducer(prev, action) : prev));
+    setMatch((prev) => (prev ? safeApply(prev, action) : prev));
   }, []);
 
   const continueMatch = useCallback(() => {
-    setMatch((prev) => (prev ? matchReducer(prev, { type: 'CONTINUE_MATCH', seed: randomSeed() }) : prev));
+    setMatch((prev) => (prev ? safeApply(prev, { type: 'CONTINUE_MATCH', seed: randomSeed() }) : prev));
   }, []);
 
   const botTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tieBreakTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [awaitingBot, setAwaitingBot] = useState(false);
+  const prevHandRef = useRef<HandState | null>(null);
 
   useEffect(() => {
     if (botTimer.current) clearTimeout(botTimer.current);
     if (tieBreakTimer.current) clearTimeout(tieBreakTimer.current);
     setAwaitingBot(false);
-    if (!match || !match.hand) return;
 
-    if (match.hand.phase === 'handScoring' && match.hand.result === null) {
+    const hand = match?.hand ?? null;
+    const delay = hand && powerJustActivated(prevHandRef.current, hand) ? POWER_REVEAL_DELAY_MS : BOT_DELAY_MS;
+    prevHandRef.current = hand;
+
+    if (!match || !hand) return;
+
+    if (hand.phase === 'handScoring' && hand.result === null) {
       tieBreakTimer.current = setTimeout(() => {
         setMatch((prev) => {
           if (!prev || !prev.hand || prev.hand.phase !== 'handScoring' || prev.hand.result !== null) return prev;
-          return matchReducer(prev, { type: 'RESOLVE_TIE_BREAK', pick: Math.random() < 0.5 ? 0 : 1 });
+          return safeApply(prev, { type: 'RESOLVE_TIE_BREAK', pick: Math.random() < 0.5 ? 0 : 1 });
         });
-      }, BOT_DELAY_MS);
+      }, delay);
       return;
     }
 
-    const actors = pendingActors(match.hand);
+    const actors = pendingActors(hand);
     const botActor = actors.find((p) => p !== HUMAN_PLAYER_ID);
     if (botActor === undefined) return;
 
@@ -116,9 +214,9 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
         const stillPending = pendingActors(prev.hand);
         if (!stillPending.includes(botActor)) return prev;
         const action = chooseBotAction(prev.hand, botActor, settings.difficulty, Math.random);
-        return matchReducer(prev, action);
+        return safeApply(prev, action);
       });
-    }, BOT_DELAY_MS);
+    }, delay);
 
     return () => {
       if (botTimer.current) clearTimeout(botTimer.current);
@@ -132,14 +230,32 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
       settings,
       humanPlayerId: HUMAN_PLAYER_ID,
       isHost: true,
+      seatNames,
+      isOnline: false,
       startMatch,
       dispatch,
       continueMatch,
       backToMenu,
       updateSettings,
       awaitingBot,
+      saveSession,
+      hasSavedSession,
+      resumeSession,
     }),
-    [match, settings, startMatch, dispatch, continueMatch, backToMenu, updateSettings, awaitingBot]
+    [
+      match,
+      settings,
+      seatNames,
+      startMatch,
+      dispatch,
+      continueMatch,
+      backToMenu,
+      updateSettings,
+      awaitingBot,
+      saveSession,
+      hasSavedSession,
+      resumeSession,
+    ]
   );
 
   if (!settingsLoaded) return null;
