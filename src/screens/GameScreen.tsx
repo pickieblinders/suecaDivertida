@@ -237,10 +237,10 @@ export function GameScreen() {
       <PausWindowModal />
 
       <View style={styles.bottomBar}>
-        <Pressable style={styles.yourPowerRow} onPress={() => power && setPowerInfoVisible(true)} hitSlop={4}>
+        <Pressable style={styles.yourPowerRow} onPress={() => setPowerInfoVisible(true)} hitSlop={4}>
           <Text style={styles.hudLabel}>{t('game.yourPower')}</Text>
           <PowerBadge power={power} reveal />
-          {power && <Text style={styles.infoHint}>ⓘ</Text>}
+          <Text style={styles.infoHint}>ⓘ</Text>
         </Pressable>
         <Hand cards={sortedForDisplay(displayHandCards)} legalIds={baseLegal} onSelect={playCard} />
       </View>
@@ -252,7 +252,12 @@ export function GameScreen() {
       <HandResultModal />
       <MatchResultModal />
       <DisconnectedNoticeModal />
-      <PowerInfoModal visible={powerInfoVisible} power={power} mode={hand.mode} onClose={() => setPowerInfoVisible(false)} />
+      <PowerInfoModal
+        visible={powerInfoVisible}
+        ownPower={hand.powers[humanPlayerId]}
+        mode={hand.mode}
+        onClose={() => setPowerInfoVisible(false)}
+      />
       <BackMenuModal
         visible={backMenuVisible}
         canSave={!isOnline && !!saveSession}

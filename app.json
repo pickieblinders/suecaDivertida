@@ -24,6 +24,9 @@
     },
     "plugins": [
       "expo-localization"
-    ]
+    ],
+    "experiments": {
+      "baseUrl": "/suecaDivertida"
+    }
   }
 }

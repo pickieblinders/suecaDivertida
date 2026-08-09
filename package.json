@@ -23,6 +23,7 @@
     "@types/jest": "29.5.14",
     "@types/react": "~19.2.2",
     "@types/ws": "^8.18.1",
+    "gh-pages": "^6.3.0",
     "jest": "^29.7.0",
     "jest-expo": "^57.0.3",
     "ts-jest": "^29.4.12",
@@ -35,7 +36,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
-    "server": "tsx watch server/index.ts"
+    "server": "tsx watch server/index.ts",
+    "predeploy": "expo export -p web",
+    "deploy": "gh-pages --nojekyll -d dist"
   },
   "private": true
 }
