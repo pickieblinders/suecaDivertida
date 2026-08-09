@@ -8,7 +8,7 @@ import { useOnlineRoom } from '../state/OnlineGameController';
 
 export function OnlineRoomScreen() {
   const { t } = useTranslation();
-  const { room, you, addBot, startMatch, leaveRoom, error, clearError, swapSeat, shuffleSeats } = useOnlineRoom();
+  const { room, you, status, addBot, startMatch, leaveRoom, error, clearError, swapSeat, shuffleSeats, removeSeat } = useOnlineRoom();
   if (!room) return null;
 
   const isHost = you === room.hostPlayerId;
@@ -37,9 +37,17 @@ export function OnlineRoomScreen() {
         </Pressable>
       )}
 
+      {status !== 'connected' && (
+        <View style={styles.reconnectBox}>
+          <Text style={styles.reconnectText}>{t('online.reconnecting')}</Text>
+        </View>
+      )}
+
       <View style={styles.seats}>
         {room.seats.map((seat) => {
           const canMoveHere = you !== null && seat.playerId !== you && (seat.name === null || seat.isBot);
+          const isHost = you === room.hostPlayerId;
+          const canRemove = isHost && seat.name !== null && seat.playerId !== you && (seat.isBot || !seat.connected);
           return (
             <View key={seat.playerId} style={styles.seatRow}>
               <View style={[styles.seatDot, seat.name && styles.seatDotFilled]} />
@@ -56,6 +64,11 @@ export function OnlineRoomScreen() {
               {canMoveHere && (
                 <Pressable style={styles.moveButton} onPress={() => swapSeat(seat.playerId)}>
                   <Text style={styles.moveButtonText}>{t('online.moveHere')}</Text>
+                </Pressable>
+              )}
+              {canRemove && (
+                <Pressable style={styles.removeButton} onPress={() => removeSeat(seat.playerId)}>
+                  <Text style={styles.removeButtonText}>{t('online.removeSeat')}</Text>
                 </Pressable>
               )}
             </View>
@@ -105,6 +118,10 @@ const styles = StyleSheet.create({
   seatText: { color: '#fff', fontSize: 14 },
   moveButton: { backgroundColor: '#ffffff14', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   moveButtonText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  removeButton: { backgroundColor: '#5a1f1f', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginLeft: 6 },
+  removeButtonText: { color: '#ffb4b4', fontSize: 12, fontWeight: '700' },
+  reconnectBox: { backgroundColor: '#5a4a1f', borderRadius: 10, padding: 10, marginBottom: 16 },
+  reconnectText: { color: '#f4c542', textAlign: 'center', fontWeight: '700' },
   hostControls: { gap: 10 },
   primaryButton: { backgroundColor: '#f4c542', borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
   primaryButtonText: { color: '#1a1a1a', fontWeight: '800' },

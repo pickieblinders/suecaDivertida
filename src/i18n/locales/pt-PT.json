@@ -201,6 +201,8 @@
     "teamB": "Equipa B",
     "moveHere": "Mudar para aqui",
     "shuffleSeats": "Baralhar equipas",
+    "removeSeat": "Remover",
+    "reconnecting": "A ligação caiu — a tentar reconectar...",
     "playerLeftTitle": "Jogador desligado",
     "playerLeftBody": "{{names}} saiu do jogo. A partida não pode continuar sem esse jogador.",
     "backToMainMenu": "Voltar ao menu principal"

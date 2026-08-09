@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { Difficulty } from '../ai/types';
 import { HandAction, MatchState, PlayerId } from '../engine';
@@ -30,6 +31,7 @@ interface OnlineContextValue {
   clearError: () => void;
   swapSeat: (targetSeat: PlayerId) => void;
   shuffleSeats: () => void;
+  removeSeat: (targetSeat: PlayerId) => void;
 }
 
 const OnlineContext = createContext<OnlineContextValue | null>(null);
@@ -46,11 +48,27 @@ function tokenKey(roomCode: string) {
 
 export function OnlineGameControllerProvider({ serverUrl, children }: { serverUrl: string; children: React.ReactNode }) {
   const wsRef = useRef<WebSocket | null>(null);
+  // Tracks the room membership we're supposed to hold, independent of the current socket's
+  // life span, so a fresh connection (after a blip, a backgrounded app, or a reconnect retry)
+  // can silently reclaim the same seat with JOIN_ROOM instead of leaving the player stranded.
+  // Cleared only on an intentional leaveRoom(), never on a mere disconnect.
+  const nameRef = useRef<string | null>(null);
+  const roomCodeRef = useRef<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptRef = useRef(0);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [you, setYou] = useState<PlayerId | null>(null);
   const [room, setRoom] = useState<RoomState | null>(null);
   const [match, setMatch] = useState<MatchState | null>(null);
+
+  const clearReconnectTimer = () => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  };
 
   const send = useCallback(
     (msg: ClientToServer) => {
@@ -66,19 +84,73 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
 
       ws.onopen = () => {
         setStatus('connected');
+        clearReconnectTimer();
+        reconnectAttemptRef.current = 0;
+        const isJoinOrCreate = msg.type === 'CREATE_ROOM' || msg.type === 'JOIN_ROOM';
+        if (!isJoinOrCreate && roomCodeRef.current && nameRef.current) {
+          // A brand-new socket has no session on the server yet — silently reclaim our seat
+          // first so this pending action lands on an authenticated connection instead of being
+          // rejected and dropped.
+          ws.send(
+            JSON.stringify({
+              type: 'JOIN_ROOM',
+              roomCode: roomCodeRef.current,
+              name: nameRef.current,
+              token: tokenRef.current ?? undefined,
+            } satisfies ClientToServer)
+          );
+        }
         ws.send(JSON.stringify(msg));
       };
       ws.onmessage = (ev) => handleServerMessage(JSON.parse(String(ev.data)));
       ws.onerror = () => setStatus('error');
-      ws.onclose = () => setStatus('disconnected');
+      ws.onclose = () => {
+        wsRef.current = null;
+        setStatus('disconnected');
+        // A blip, a backgrounded app, or a network switch all end up here. If we were mid-session
+        // (not an intentional leaveRoom, which clears these refs first), keep trying to reclaim
+        // the seat instead of leaving the player stuck showing as "disconnected" forever.
+        if (roomCodeRef.current && nameRef.current) {
+          const attempt = reconnectAttemptRef.current++;
+          const delay = Math.min(1500 * 2 ** attempt, 10000);
+          clearReconnectTimer();
+          reconnectTimerRef.current = setTimeout(() => {
+            reconnectTimerRef.current = null;
+            send({
+              type: 'JOIN_ROOM',
+              roomCode: roomCodeRef.current!,
+              name: nameRef.current!,
+              token: tokenRef.current ?? undefined,
+            });
+          }, delay);
+        }
+      };
     },
     [serverUrl]
   );
+
+  // On backgrounding, mobile OSes (and some mobile browsers) can silently kill the WebSocket
+  // well before the backoff timer above would retry. Reconnect immediately when the app/tab
+  // comes back to the foreground instead of waiting.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      if (!roomCodeRef.current || !nameRef.current) return;
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+      clearReconnectTimer();
+      reconnectAttemptRef.current = 0;
+      send({ type: 'JOIN_ROOM', roomCode: roomCodeRef.current, name: nameRef.current, token: tokenRef.current ?? undefined });
+    });
+    return () => sub.remove();
+  }, [send]);
 
   const handleServerMessage = useCallback((msg: ServerToClient) => {
     if (msg.type === 'JOINED') {
       setYou(msg.you);
       setError(null);
+      roomCodeRef.current = msg.roomCode;
+      tokenRef.current = msg.token;
+      reconnectAttemptRef.current = 0;
       AsyncStorage.setItem(tokenKey(msg.roomCode), msg.token).catch(() => {});
     } else if (msg.type === 'ROOM_STATE') {
       setRoom({
@@ -103,17 +175,25 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
 
   useEffect(() => {
     return () => {
+      clearReconnectTimer();
       wsRef.current?.close();
     };
   }, []);
 
   const createRoom = useCallback(
-    (name: string, targetPoints: number, botDifficulty: Difficulty) => send({ type: 'CREATE_ROOM', name, targetPoints, botDifficulty }),
+    (name: string, targetPoints: number, botDifficulty: Difficulty) => {
+      nameRef.current = name;
+      send({ type: 'CREATE_ROOM', name, targetPoints, botDifficulty });
+    },
     [send]
   );
 
   const joinRoom = useCallback(
-    (code: string, name: string) => send({ type: 'JOIN_ROOM', roomCode: code.trim().toUpperCase(), name }),
+    (code: string, name: string) => {
+      nameRef.current = name;
+      roomCodeRef.current = code.trim().toUpperCase();
+      send({ type: 'JOIN_ROOM', roomCode: roomCodeRef.current, name });
+    },
     [send]
   );
 
@@ -123,8 +203,14 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
   const continueMatchOnline = useCallback(() => send({ type: 'CONTINUE_MATCH' }), [send]);
   const swapSeat = useCallback((targetSeat: PlayerId) => send({ type: 'SWAP_SEAT', targetSeat }), [send]);
   const shuffleSeats = useCallback(() => send({ type: 'SHUFFLE_SEATS' }), [send]);
+  const removeSeat = useCallback((targetSeat: PlayerId) => send({ type: 'REMOVE_SEAT', targetSeat }), [send]);
 
   const leaveRoom = useCallback(() => {
+    clearReconnectTimer();
+    reconnectAttemptRef.current = 0;
+    nameRef.current = null;
+    roomCodeRef.current = null;
+    tokenRef.current = null;
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'LEAVE_ROOM' } satisfies ClientToServer));
     }
@@ -153,8 +239,9 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
       clearError,
       swapSeat,
       shuffleSeats,
+      removeSeat,
     }),
-    [status, error, you, room, createRoom, joinRoom, addBot, startMatchOnline, leaveRoom, clearError, swapSeat, shuffleSeats]
+    [status, error, you, room, createRoom, joinRoom, addBot, startMatchOnline, leaveRoom, clearError, swapSeat, shuffleSeats, removeSeat]
   );
 
   const gameValue = useMemo<GameContextValue | null>(() => {
@@ -185,8 +272,9 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
       hasSavedSession: false,
       resumeSession: () => {},
       botSeatIds,
+      connectionStatus: status === 'connected' ? 'connected' : 'reconnecting',
     };
-  }, [you, room, match, leaveRoom, dispatchOnline, continueMatchOnline]);
+  }, [you, room, match, leaveRoom, dispatchOnline, continueMatchOnline, status]);
 
   return (
     <OnlineContext.Provider value={onlineValue}>

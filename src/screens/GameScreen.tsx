@@ -42,7 +42,7 @@ function cardCountOf(hands: HandState['hands'], playerId: PlayerId): number {
 
 export function GameScreen() {
   const { t } = useTranslation();
-  const { match, dispatch, backToMenu, humanPlayerId, seatNames, isOnline, saveSession, botSeatIds } = useGame();
+  const { match, dispatch, backToMenu, humanPlayerId, seatNames, isOnline, saveSession, botSeatIds, connectionStatus } = useGame();
   const [powerUI, setPowerUI] = useState<'ouros' | 'copas' | null>(null);
   const [pendingActivation, setPendingActivation] = useState<PowerActivation | null>(null);
   const [showLastTrick, setShowLastTrick] = useState(false);
@@ -167,6 +167,12 @@ export function GameScreen() {
           </Pressable>
         </View>
       </View>
+
+      {isOnline && connectionStatus === 'reconnecting' && (
+        <View style={styles.reconnectBanner}>
+          <Text style={styles.reconnectText}>{t('online.reconnecting')}</Text>
+        </View>
+      )}
 
       {powerToast && (
         <PowerToast
@@ -380,6 +386,15 @@ const styles = StyleSheet.create({
   middleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   statusRow: { alignItems: 'center', paddingVertical: 2, gap: 2 },
   statusText: { color: '#f4c542', fontWeight: '700', fontSize: 13 },
+  reconnectBanner: {
+    backgroundColor: '#5a4a1f',
+    borderRadius: 8,
+    paddingVertical: 6,
+    marginHorizontal: 12,
+    marginBottom: 6,
+    alignItems: 'center',
+  },
+  reconnectText: { color: '#f4c542', fontSize: 12, fontWeight: '700' },
   lastTrickTag: {
     position: 'absolute',
     top: -16,

@@ -132,6 +132,18 @@ export class Room {
     return true;
   }
 
+  /** Clears a bot seat or a disconnected human seat (pre-match only) so it can be filled again.
+   * Refuses a currently-connected human — they'd have no way to know they'd been kicked out
+   * from under them. Host-only, enforced by the caller. */
+  removeSeat(targetSeat: PlayerId): boolean {
+    if (this.started) return false;
+    const seat = this.seats[targetSeat];
+    if (!seat || seat.name === null) return false;
+    if (!seat.isBot && seat.connected) return false;
+    this.seats[targetSeat] = { playerId: targetSeat, name: null, token: null, connected: false, isBot: false };
+    return true;
+  }
+
   /** Randomly reshuffles all 4 seats (players and bots alike). Returns the permutation as an
    * old-seat -> new-seat map so the caller can update every affected connection's tracked seat
    * (host identity itself needs no such fixup — it already follows the host's token). */

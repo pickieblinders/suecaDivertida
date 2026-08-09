@@ -74,6 +74,11 @@ export interface GameContextValue {
   /** Seats controlled by a bot, so GameScreen can mark them — always [1,2,3] locally (a local
    * match is always the human vs 3 bots), derived from the room's seats when online. */
   botSeatIds: PlayerId[];
+  /** The *viewer's own* connection to the server. Always undefined locally (there's no server
+   * connection to lose). Online, 'reconnecting' means the socket dropped and the client is
+   * trying to silently reclaim the seat with its saved token — distinct from
+   * disconnectedPlayerNames, which is about *other* players' connections. */
+  connectionStatus?: 'connected' | 'reconnecting';
 }
 
 interface SavedSession {

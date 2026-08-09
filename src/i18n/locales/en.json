@@ -201,6 +201,8 @@
     "teamB": "Team B",
     "moveHere": "Move here",
     "shuffleSeats": "Shuffle teams",
+    "removeSeat": "Remove",
+    "reconnecting": "Connection dropped — reconnecting...",
     "playerLeftTitle": "Player disconnected",
     "playerLeftBody": "{{names}} left the game. The match can't continue without them.",
     "backToMainMenu": "Back to main menu"

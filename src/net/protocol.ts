@@ -18,7 +18,8 @@ export type ClientToServer =
   | { type: 'CONTINUE_MATCH' }
   | { type: 'LEAVE_ROOM' }
   | { type: 'SWAP_SEAT'; targetSeat: PlayerId }
-  | { type: 'SHUFFLE_SEATS' };
+  | { type: 'SHUFFLE_SEATS' }
+  | { type: 'REMOVE_SEAT'; targetSeat: PlayerId };
 
 export type ServerToClient =
   | { type: 'JOINED'; roomCode: string; you: PlayerId; token: string }

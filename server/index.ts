@@ -188,6 +188,14 @@ function handleMessage(conn: Connection, msg: ClientToServer): void {
       broadcastRoom(room);
       return;
     }
+    case 'REMOVE_SEAT': {
+      const room = getRoom(conn.roomCode);
+      if (!room || conn.playerId === null) throw new Error('Não estás numa sala');
+      if (conn.playerId !== room.hostPlayerId) throw new Error('Só o anfitrião pode remover jogadores');
+      if (!room.removeSeat(msg.targetSeat)) throw new Error('Não foi possível remover esse jogador');
+      broadcastRoom(room);
+      return;
+    }
     case 'SHUFFLE_SEATS': {
       const room = getRoom(conn.roomCode);
       if (!room || conn.playerId === null) throw new Error('Não estás numa sala');
