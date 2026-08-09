@@ -27,6 +27,21 @@
     ],
     "experiments": {
       "baseUrl": "/suecaDivertida"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a17159f5-a3c2-49bc-a0a1-6cb0659a1e7d"
+      }
+    },
+    "owner": "paulorodriguess-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a17159f5-a3c2-49bc-a0a1-6cb0659a1e7d",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
     }
   }
 }
