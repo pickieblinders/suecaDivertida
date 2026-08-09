@@ -3,9 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Difficulty } from '../ai/types';
+import { useGame } from '../state/GameController';
 import { useOnlineRoom } from '../state/OnlineGameController';
 
 const TARGET_OPTIONS = [4, 7, 10];
+const DIFFICULTIES: Difficulty[] = ['facil', 'medio', 'dificil'];
+
+function capitalize(str: string): string {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
 
 interface OnlineLobbyScreenProps {
   onBack: () => void;
@@ -14,11 +21,13 @@ interface OnlineLobbyScreenProps {
 export function OnlineLobbyScreen({ onBack }: OnlineLobbyScreenProps) {
   const { t } = useTranslation();
   const { status, error, createRoom, joinRoom, clearError } = useOnlineRoom();
-  const [name, setName] = useState('');
+  const { settings } = useGame();
   const [roomCode, setRoomCode] = useState('');
   const [targetPoints, setTargetPoints] = useState(4);
+  const [botDifficulty, setBotDifficulty] = useState<Difficulty>(settings.difficulty);
 
-  const canAct = name.trim().length > 0;
+  const name = settings.playerName.trim();
+  const canAct = name.length > 0;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -31,15 +40,13 @@ export function OnlineLobbyScreen({ onBack }: OnlineLobbyScreenProps) {
           <View style={{ width: 32 }} />
         </View>
 
-        <Text style={styles.label}>O teu nome</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Ex: Rita"
-          placeholderTextColor="#8a8a8a"
-          style={styles.input}
-          maxLength={24}
-        />
+        {canAct ? (
+          <Text style={styles.playingAs}>{t('online.playingAs', { name })}</Text>
+        ) : (
+          <Pressable onPress={onBack} style={styles.errorBox}>
+            <Text style={styles.errorText}>{t('online.setNameFirst')}</Text>
+          </Pressable>
+        )}
 
         {error && (
           <Pressable onPress={clearError} style={styles.errorBox}>
@@ -61,10 +68,24 @@ export function OnlineLobbyScreen({ onBack }: OnlineLobbyScreenProps) {
               </Pressable>
             ))}
           </View>
+          <Text style={styles.sectionLabel}>{t('online.botDifficulty')}</Text>
+          <View style={styles.optionRow}>
+            {DIFFICULTIES.map((d) => (
+              <Pressable
+                key={d}
+                onPress={() => setBotDifficulty(d)}
+                style={[styles.pill, botDifficulty === d && styles.pillActive]}
+              >
+                <Text style={[styles.pillText, botDifficulty === d && styles.pillTextActive]}>
+                  {t(`home.difficulty${capitalize(d)}`)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           <Pressable
             style={[styles.primaryButton, !canAct && styles.disabled]}
             disabled={!canAct}
-            onPress={() => createRoom(name.trim(), targetPoints)}
+            onPress={() => createRoom(name, targetPoints, botDifficulty)}
           >
             <Text style={styles.primaryButtonText}>Criar sala</Text>
           </Pressable>
@@ -84,7 +105,7 @@ export function OnlineLobbyScreen({ onBack }: OnlineLobbyScreenProps) {
           <Pressable
             style={[styles.primaryButton, (!canAct || roomCode.length < 4) && styles.disabled]}
             disabled={!canAct || roomCode.length < 4}
-            onPress={() => joinRoom(roomCode, name.trim())}
+            onPress={() => joinRoom(roomCode, name)}
           >
             <Text style={styles.primaryButtonText}>Entrar</Text>
           </Pressable>
@@ -104,6 +125,7 @@ const styles = StyleSheet.create({
   backButton: { color: '#fff', fontSize: 30, fontWeight: '300', width: 32 },
   title: { color: '#f4c542', fontSize: 18, fontWeight: '800' },
   label: { color: '#fff', fontWeight: '600', marginBottom: 6 },
+  playingAs: { color: '#cfcfcf', fontSize: 13, textAlign: 'center', marginBottom: 16 },
   input: {
     backgroundColor: '#ffffff14',
     borderRadius: 10,
@@ -117,7 +139,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#ffffff10', borderRadius: 16, padding: 18, marginBottom: 16 },
   sectionTitle: { color: '#f4c542', fontWeight: '800', fontSize: 15, marginBottom: 10 },
   sectionLabel: { color: '#fff', fontWeight: '600', fontSize: 13, marginBottom: 8 },
-  optionRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  optionRow: { flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' },
   pill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: '#ffffff14' },
   pillActive: { backgroundColor: '#f4c542' },
   pillText: { color: '#fff', fontWeight: '600' },

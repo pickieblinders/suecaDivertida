@@ -1,11 +1,14 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { teamOf } from '../engine';
 import { useOnlineRoom } from '../state/OnlineGameController';
 
 export function OnlineRoomScreen() {
-  const { room, you, addBot, startMatch, leaveRoom, error, clearError } = useOnlineRoom();
+  const { t } = useTranslation();
+  const { room, you, addBot, startMatch, leaveRoom, error, clearError, swapSeat, shuffleSeats } = useOnlineRoom();
   if (!room) return null;
 
   const isHost = you === room.hostPlayerId;
@@ -35,22 +38,36 @@ export function OnlineRoomScreen() {
       )}
 
       <View style={styles.seats}>
-        {room.seats.map((seat) => (
-          <View key={seat.playerId} style={styles.seatRow}>
-            <View style={[styles.seatDot, seat.name && styles.seatDotFilled]} />
-            <Text style={styles.seatText}>
-              {seat.name ? seat.name : 'Lugar vazio'}
-              {seat.playerId === room.hostPlayerId ? ' (anfitrião)' : ''}
-              {seat.isBot ? ' 🤖' : ''}
-              {seat.name && !seat.connected ? ' (desligado)' : ''}
-              {seat.playerId === you ? ' — tu' : ''}
-            </Text>
-          </View>
-        ))}
+        {room.seats.map((seat) => {
+          const canMoveHere = you !== null && seat.playerId !== you && (seat.name === null || seat.isBot);
+          return (
+            <View key={seat.playerId} style={styles.seatRow}>
+              <View style={[styles.seatDot, seat.name && styles.seatDotFilled]} />
+              <View style={styles.seatInfo}>
+                <Text style={styles.teamLabel}>{teamOf(seat.playerId) === 0 ? t('online.teamA') : t('online.teamB')}</Text>
+                <Text style={styles.seatText}>
+                  {seat.name ? seat.name : 'Lugar vazio'}
+                  {seat.playerId === room.hostPlayerId ? ' (anfitrião)' : ''}
+                  {seat.isBot ? ' 🤖' : ''}
+                  {seat.name && !seat.connected ? ' (desligado)' : ''}
+                  {seat.playerId === you ? ' — tu' : ''}
+                </Text>
+              </View>
+              {canMoveHere && (
+                <Pressable style={styles.moveButton} onPress={() => swapSeat(seat.playerId)}>
+                  <Text style={styles.moveButtonText}>{t('online.moveHere')}</Text>
+                </Pressable>
+              )}
+            </View>
+          );
+        })}
       </View>
 
       {isHost && (
         <View style={styles.hostControls}>
+          <Pressable style={styles.secondaryButton} onPress={shuffleSeats}>
+            <Text style={styles.secondaryButtonText}>{t('online.shuffleSeats')}</Text>
+          </Pressable>
           <Pressable
             style={[styles.secondaryButton, filledSeats >= 4 && styles.disabled]}
             disabled={filledSeats >= 4}
@@ -83,7 +100,11 @@ const styles = StyleSheet.create({
   seatRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff10', borderRadius: 10, padding: 12 },
   seatDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#666', marginRight: 10 },
   seatDotFilled: { backgroundColor: '#4caf7d' },
+  seatInfo: { flex: 1 },
+  teamLabel: { color: '#f4c542', fontSize: 11, fontWeight: '700', marginBottom: 2 },
   seatText: { color: '#fff', fontSize: 14 },
+  moveButton: { backgroundColor: '#ffffff14', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  moveButtonText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   hostControls: { gap: 10 },
   primaryButton: { backgroundColor: '#f4c542', borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
   primaryButtonText: { color: '#1a1a1a', fontWeight: '800' },

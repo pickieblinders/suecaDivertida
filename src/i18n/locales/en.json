@@ -191,5 +191,17 @@
     "language": "Language",
     "sound": "Sound",
     "difficulty": "Bot difficulty"
+  },
+  "online": {
+    "playingAs": "Playing as: {{name}}",
+    "setNameFirst": "Set your name in the main menu to play online",
+    "botDifficulty": "Bot difficulty",
+    "teamA": "Team A",
+    "teamB": "Team B",
+    "moveHere": "Move here",
+    "shuffleSeats": "Shuffle teams",
+    "playerLeftTitle": "Player disconnected",
+    "playerLeftBody": "{{names}} left the game. The match can't continue without them.",
+    "backToMainMenu": "Back to main menu"
   }
 }

@@ -1,9 +1,12 @@
 import { WebSocket, WebSocketServer } from 'ws';
 
+import { Difficulty } from '../src/ai/types';
 import { PlayerId } from '../src/engine';
 import { redactMatchForViewer } from '../src/engine/redact';
 import { ClientToServer, ServerToClient } from '../src/net/protocol';
 import { Room } from './room';
+
+const VALID_DIFFICULTIES: Difficulty[] = ['facil', 'medio', 'dificil'];
 
 const PORT = Number(process.env.PORT) || 8787;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I to avoid ambiguity
@@ -42,6 +45,7 @@ function broadcastRoom(room: Room): void {
       seats: room.seatInfos(),
       hostPlayerId: room.hostPlayerId,
       targetPoints: room.targetPoints,
+      botDifficulty: room.botDifficulty,
       started: room.started,
     });
     if (room.match && conn.playerId !== null) {
@@ -100,7 +104,8 @@ function handleMessage(conn: Connection, msg: ClientToServer): void {
     case 'CREATE_ROOM': {
       const code = generateRoomCode();
       const targetPoints = [4, 7, 10].includes(msg.targetPoints) ? msg.targetPoints : 4;
-      const room = new Room(code, targetPoints, () => broadcastRoom(room));
+      const botDifficulty = VALID_DIFFICULTIES.includes(msg.botDifficulty) ? msg.botDifficulty : 'medio';
+      const room = new Room(code, targetPoints, botDifficulty, () => broadcastRoom(room));
       rooms.set(code, room);
       const result = room.addPlayer(msg.name);
       if (!result) throw new Error('Não foi possível criar a sala');
@@ -172,6 +177,29 @@ function handleMessage(conn: Connection, msg: ClientToServer): void {
       }
       conn.roomCode = null;
       conn.playerId = null;
+      return;
+    }
+    case 'SWAP_SEAT': {
+      const room = getRoom(conn.roomCode);
+      if (!room || conn.playerId === null) throw new Error('Não estás numa sala');
+      if (!room.swapSeat(conn.playerId, msg.targetSeat)) throw new Error('Não foi possível trocar de lugar');
+      conn.playerId = msg.targetSeat;
+      send(conn.ws, { type: 'YOU_ARE', playerId: conn.playerId });
+      broadcastRoom(room);
+      return;
+    }
+    case 'SHUFFLE_SEATS': {
+      const room = getRoom(conn.roomCode);
+      if (!room || conn.playerId === null) throw new Error('Não estás numa sala');
+      if (conn.playerId !== room.hostPlayerId) throw new Error('Só o anfitrião pode baralhar os lugares');
+      const remap = room.shuffleSeats();
+      for (const c of connectionsInRoom(room.code)) {
+        if (c.playerId !== null) {
+          c.playerId = remap[c.playerId];
+          send(c.ws, { type: 'YOU_ARE', playerId: c.playerId });
+        }
+      }
+      broadcastRoom(room);
       return;
     }
   }

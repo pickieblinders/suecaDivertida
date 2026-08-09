@@ -26,7 +26,6 @@ const BOT_DELAY_MS = 900;
 /** Extra breathing room after a power was just used so every connected client's "power used"
  * toast is actually noticeable before the next bot acts. */
 const POWER_REVEAL_DELAY_MS = 1900;
-const BOT_DIFFICULTY: Difficulty = 'medio';
 
 function randomToken(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -37,23 +36,33 @@ function randomToken(): string {
  * intents, exactly like the local single-player controller does against its own reducer. */
 export class Room {
   readonly code: string;
-  readonly hostPlayerId: PlayerId = 0;
   targetPoints: number;
+  botDifficulty: Difficulty;
   seats: Seat[];
   match: MatchState | null = null;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private prevHand: HandState | null = null;
+  /** The room creator's identity, tracked by token rather than seat index, so host privileges
+   * follow them if they later swap seats instead of silently transferring to whoever lands in
+   * seat 0. */
+  private hostToken: string | null = null;
   private readonly onChange: () => void;
 
-  constructor(code: string, targetPoints: number, onChange: () => void) {
+  constructor(code: string, targetPoints: number, botDifficulty: Difficulty, onChange: () => void) {
     this.code = code;
     this.targetPoints = targetPoints;
+    this.botDifficulty = botDifficulty;
     this.onChange = onChange;
     this.seats = PLAYER_IDS.map((playerId) => ({ playerId, name: null, token: null, connected: false, isBot: false }));
   }
 
   get started(): boolean {
     return this.match !== null;
+  }
+
+  get hostPlayerId(): PlayerId {
+    const seat = this.seats.find((s) => s.token !== null && s.token === this.hostToken);
+    return seat ? seat.playerId : 0;
   }
 
   seatInfos(): SeatInfo[] {
@@ -67,6 +76,7 @@ export class Room {
     seat.name = name.slice(0, 24) || `Jogador ${seat.playerId}`;
     seat.token = token;
     seat.connected = true;
+    if (this.hostToken === null) this.hostToken = token;
     return { playerId: seat.playerId, token };
   }
 
@@ -98,6 +108,44 @@ export class Room {
 
   canStart(): boolean {
     return !this.started && this.seats.every((s) => s.name !== null);
+  }
+
+  /** Moves the requester into `targetSeat`, swapping places with whatever's there. Only allowed
+   * into an empty seat or a bot's seat — swapping with another connected human would require
+   * also remapping *their* live connection, which the caller (a single request from one
+   * connection) has no way to identify. */
+  swapSeat(requesterPlayerId: PlayerId, targetSeat: PlayerId): boolean {
+    if (this.started) return false;
+    if (requesterPlayerId === targetSeat) return false;
+    const from = this.seats[requesterPlayerId];
+    const to = this.seats[targetSeat];
+    if (!from || !to) return false;
+    if (from.name === null) return false;
+    if (to.name !== null && !to.isBot) return false;
+
+    const fromRest = { name: from.name, token: from.token, connected: from.connected, isBot: from.isBot };
+    const toRest = { name: to.name, token: to.token, connected: to.connected, isBot: to.isBot };
+    this.seats[requesterPlayerId] = { playerId: requesterPlayerId, ...toRest };
+    this.seats[targetSeat] = { playerId: targetSeat, ...fromRest };
+    return true;
+  }
+
+  /** Randomly reshuffles all 4 seats (players and bots alike). Returns the permutation as an
+   * old-seat -> new-seat map so the caller can update every affected connection's tracked seat
+   * (host identity itself needs no such fixup — it already follows the host's token). */
+  shuffleSeats(): Record<PlayerId, PlayerId> {
+    const order: PlayerId[] = [...PLAYER_IDS];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const oldSeats = this.seats;
+    this.seats = PLAYER_IDS.map((playerId, newIndex) => ({ ...oldSeats[order[newIndex]], playerId }));
+    const map = {} as Record<PlayerId, PlayerId>;
+    order.forEach((oldPlayerId, newIndex) => {
+      map[oldPlayerId] = newIndex as PlayerId;
+    });
+    return map;
   }
 
   startMatch(): void {
@@ -161,7 +209,7 @@ export class Room {
         this.scheduleBotIfNeeded();
         return;
       }
-      const action = chooseBotAction(this.match.hand, botActor, BOT_DIFFICULTY, Math.random);
+      const action = chooseBotAction(this.match.hand, botActor, this.botDifficulty, Math.random);
       this.match = matchReducer(this.match, action);
       this.onChange();
       this.scheduleBotIfNeeded();

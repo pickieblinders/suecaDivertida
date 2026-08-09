@@ -79,6 +79,8 @@ export interface GameContextValue {
   saveSession?: () => void;
   hasSavedSession: boolean;
   resumeSession: () => void;
+  /** Names of other human seats that have disconnected mid-match. Always undefined locally. */
+  disconnectedPlayerNames?: string[];
 }
 
 interface SavedSession {

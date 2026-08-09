@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HandState, legalCardIdsWithoutPower, PlayerId, powerJustActivated, PowerActivation, PowerType, teamOf, Trick, unusedPower, whoseTurn } from '../engine';
 import { sortedForDisplay } from '../components/cardSort';
 import { BackMenuModal } from '../components/game/BackMenuModal';
+import { DisconnectedNoticeModal } from '../components/game/DisconnectedNoticeModal';
 import { CopasModal, OurosModal } from '../components/game/PlayPowerModal';
 import { EspadasWindowModal } from '../components/game/EspadasWindowModal';
 import { GameLogModal } from '../components/game/GameLogModal';
@@ -228,6 +229,7 @@ export function GameScreen() {
       <EspadasWindowModal />
       <HandResultModal />
       <MatchResultModal />
+      <DisconnectedNoticeModal />
       <PowerInfoModal visible={powerInfoVisible} power={power} mode={hand.mode} onClose={() => setPowerInfoVisible(false)} />
       <BackMenuModal
         visible={backMenuVisible}

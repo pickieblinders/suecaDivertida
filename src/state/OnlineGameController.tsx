@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { Difficulty } from '../ai/types';
 import { HandAction, MatchState, PlayerId } from '../engine';
 import { ClientToServer, SeatInfo, ServerToClient } from '../net/protocol';
 import { GameContext, GameContextValue } from './GameController';
@@ -12,6 +13,7 @@ export interface RoomState {
   seats: SeatInfo[];
   hostPlayerId: PlayerId;
   targetPoints: number;
+  botDifficulty: Difficulty;
   started: boolean;
 }
 
@@ -20,12 +22,14 @@ interface OnlineContextValue {
   error: string | null;
   you: PlayerId | null;
   room: RoomState | null;
-  createRoom: (name: string, targetPoints: number) => void;
+  createRoom: (name: string, targetPoints: number, botDifficulty: Difficulty) => void;
   joinRoom: (code: string, name: string) => void;
   addBot: () => void;
   startMatch: () => void;
   leaveRoom: () => void;
   clearError: () => void;
+  swapSeat: (targetSeat: PlayerId) => void;
+  shuffleSeats: () => void;
 }
 
 const OnlineContext = createContext<OnlineContextValue | null>(null);
@@ -77,12 +81,21 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
       setError(null);
       AsyncStorage.setItem(tokenKey(msg.roomCode), msg.token).catch(() => {});
     } else if (msg.type === 'ROOM_STATE') {
-      setRoom({ roomCode: msg.roomCode, seats: msg.seats, hostPlayerId: msg.hostPlayerId, targetPoints: msg.targetPoints, started: msg.started });
+      setRoom({
+        roomCode: msg.roomCode,
+        seats: msg.seats,
+        hostPlayerId: msg.hostPlayerId,
+        targetPoints: msg.targetPoints,
+        botDifficulty: msg.botDifficulty,
+        started: msg.started,
+      });
     } else if (msg.type === 'MATCH_STATE') {
       // The server already redacted this per-viewer; downstream UI only ever reads the
       // viewer's own hand contents/power and card *counts* for other seats, both of which
       // survive redaction, so this is safe to treat as a MatchState here.
       setMatch(msg.match as unknown as MatchState);
+    } else if (msg.type === 'YOU_ARE') {
+      setYou(msg.playerId);
     } else if (msg.type === 'ERROR') {
       setError(msg.message);
     }
@@ -95,7 +108,7 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
   }, []);
 
   const createRoom = useCallback(
-    (name: string, targetPoints: number) => send({ type: 'CREATE_ROOM', name, targetPoints }),
+    (name: string, targetPoints: number, botDifficulty: Difficulty) => send({ type: 'CREATE_ROOM', name, targetPoints, botDifficulty }),
     [send]
   );
 
@@ -108,6 +121,8 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
   const startMatchOnline = useCallback(() => send({ type: 'START_MATCH' }), [send]);
   const dispatchOnline = useCallback((action: HandAction) => send({ type: 'GAME_ACTION', action }), [send]);
   const continueMatchOnline = useCallback(() => send({ type: 'CONTINUE_MATCH' }), [send]);
+  const swapSeat = useCallback((targetSeat: PlayerId) => send({ type: 'SWAP_SEAT', targetSeat }), [send]);
+  const shuffleSeats = useCallback(() => send({ type: 'SHUFFLE_SEATS' }), [send]);
 
   const leaveRoom = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -125,22 +140,41 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
   const clearError = useCallback(() => setError(null), []);
 
   const onlineValue = useMemo<OnlineContextValue>(
-    () => ({ status, error, you, room, createRoom, joinRoom, addBot, startMatch: startMatchOnline, leaveRoom, clearError }),
-    [status, error, you, room, createRoom, joinRoom, addBot, startMatchOnline, leaveRoom, clearError]
+    () => ({
+      status,
+      error,
+      you,
+      room,
+      createRoom,
+      joinRoom,
+      addBot,
+      startMatch: startMatchOnline,
+      leaveRoom,
+      clearError,
+      swapSeat,
+      shuffleSeats,
+    }),
+    [status, error, you, room, createRoom, joinRoom, addBot, startMatchOnline, leaveRoom, clearError, swapSeat, shuffleSeats]
   );
 
   const gameValue = useMemo<GameContextValue | null>(() => {
     if (you === null || !room) return null;
     const seatNames = {} as Record<PlayerId, string>;
     for (const seat of room.seats) seatNames[seat.playerId] = seat.name ?? `Jogador ${seat.playerId}`;
+    // Once a match is running, a disconnected human seat leaves the other players stuck waiting
+    // on a turn that will never come — surface who's gone so GameScreen can offer a way out.
+    const disconnectedPlayerNames = room.seats
+      .filter((s) => s.playerId !== you && s.name !== null && !s.isBot && !s.connected)
+      .map((s) => s.name!);
 
     return {
       match,
-      settings: { difficulty: 'medio', targetPoints: room.targetPoints, playerName: seatNames[you] ?? '' },
+      settings: { difficulty: room.botDifficulty, targetPoints: room.targetPoints, playerName: seatNames[you] ?? '' },
       humanPlayerId: you,
       isHost: you === room.hostPlayerId,
       seatNames,
       isOnline: true,
+      disconnectedPlayerNames,
       startMatch: leaveRoom,
       dispatch: dispatchOnline,
       continueMatch: continueMatchOnline,

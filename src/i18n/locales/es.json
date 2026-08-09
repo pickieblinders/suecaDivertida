@@ -191,5 +191,17 @@
     "language": "Idioma",
     "sound": "Sonido",
     "difficulty": "Dificultad de los bots"
+  },
+  "online": {
+    "playingAs": "Jugando como: {{name}}",
+    "setNameFirst": "Define tu nombre en el menú principal para jugar online",
+    "botDifficulty": "Dificultad de los bots",
+    "teamA": "Equipo A",
+    "teamB": "Equipo B",
+    "moveHere": "Moverme aquí",
+    "shuffleSeats": "Barajar equipos",
+    "playerLeftTitle": "Jugador desconectado",
+    "playerLeftBody": "{{names}} salió de la partida. No se puede continuar sin ese jugador.",
+    "backToMainMenu": "Volver al menú principal"
   }
 }
