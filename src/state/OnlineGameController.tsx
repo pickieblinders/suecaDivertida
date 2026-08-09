@@ -166,6 +166,7 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
     const disconnectedPlayerNames = room.seats
       .filter((s) => s.playerId !== you && s.name !== null && !s.isBot && !s.connected)
       .map((s) => s.name!);
+    const botSeatIds = room.seats.filter((s) => s.isBot).map((s) => s.playerId);
 
     return {
       match,
@@ -183,6 +184,7 @@ export function OnlineGameControllerProvider({ serverUrl, children }: { serverUr
       awaitingBot: false,
       hasSavedSession: false,
       resumeSession: () => {},
+      botSeatIds,
     };
   }, [you, room, match, leaveRoom, dispatchOnline, continueMatchOnline]);
 

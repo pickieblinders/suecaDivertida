@@ -1,13 +1,12 @@
-import { strengthIndex } from './ranking';
 import { PlayedCard, PlayerId, Suit, TrumpState } from './types';
 
 function priority(play: PlayedCard, ledSuit: Suit, trump: TrumpState): [number, number, number] {
   const trumpDeclareIndex = trump.history.lastIndexOf(play.effectiveSuit);
   if (trumpDeclareIndex >= 0) {
-    return [2, trumpDeclareIndex, strengthIndex(play.effectiveRank)];
+    return [2, trumpDeclareIndex, play.effectiveStrength];
   }
   if (play.effectiveSuit === ledSuit) {
-    return [1, -1, strengthIndex(play.effectiveRank)];
+    return [1, -1, play.effectiveStrength];
   }
   return [0, -1, -1];
 }

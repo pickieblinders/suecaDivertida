@@ -1,3 +1,4 @@
+import { strengthIndex } from '../ranking';
 import { resolveTrickWinner } from '../trickResolution';
 import { PlayedCard, PlayingCard, Suit, TrumpState } from '../types';
 
@@ -17,6 +18,7 @@ function play(
     playIndex,
     effectiveSuit: c.suit,
     effectiveRank: c.rank,
+    effectiveStrength: strengthIndex(c.rank),
     modifiedSuit: false,
     modifiedRank: false,
     ourosActivated: false,
@@ -62,7 +64,7 @@ describe('resolveTrickWinner', () => {
     const trump: TrumpState = { history: ['espadas'] };
     const plays = [
       // Paus power boosted this '5' up to effective '7' strength.
-      play(0, 0, card('paus', '5'), { effectiveRank: '7', modifiedRank: true }),
+      play(0, 0, card('paus', '5'), { effectiveRank: '7', effectiveStrength: strengthIndex('7'), modifiedRank: true }),
       play(1, 1, card('paus', '7')), // original 7, same effective strength, not modified
       play(2, 2, card('paus', '2')),
       play(3, 3, card('paus', '3')),
@@ -73,12 +75,24 @@ describe('resolveTrickWinner', () => {
   it('when both tied cards are modified, the one played later wins', () => {
     const trump: TrumpState = { history: ['espadas'] };
     const plays = [
-      play(0, 0, card('paus', '5'), { effectiveRank: '7', modifiedRank: true }),
-      play(1, 1, card('paus', 'Q'), { effectiveRank: '7', modifiedRank: true }),
+      play(0, 0, card('paus', '5'), { effectiveRank: '7', effectiveStrength: strengthIndex('7'), modifiedRank: true }),
+      play(1, 1, card('paus', 'Q'), { effectiveRank: '7', effectiveStrength: strengthIndex('7'), modifiedRank: true }),
       play(2, 2, card('paus', '2')),
       play(3, 3, card('paus', '3')),
     ];
     expect(resolveTrickWinner(plays, 'paus', trump)).toBe(1); // played after index 0
+  });
+
+  it('a Paus boost that pushes past the top of the scale (7 or A) beats a real Ace outright, not just ties it', () => {
+    const trump: TrumpState = { history: ['espadas'] };
+    const plays = [
+      play(0, 0, card('paus', 'A')), // original, unmodified Ace
+      // Boosted 7 (Normal mode, +2) overflows past 'A' strength — genuinely stronger, not a tie.
+      play(1, 1, card('paus', '7'), { effectiveRank: 'A', effectiveStrength: strengthIndex('A') + 2, modifiedRank: true }),
+      play(2, 2, card('paus', '2')),
+      play(3, 3, card('paus', '3')),
+    ];
+    expect(resolveTrickWinner(plays, 'paus', trump)).toBe(1);
   });
 
   it("Ouros can turn an off-suit card into the led suit", () => {

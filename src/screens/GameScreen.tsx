@@ -42,7 +42,7 @@ function cardCountOf(hands: HandState['hands'], playerId: PlayerId): number {
 
 export function GameScreen() {
   const { t } = useTranslation();
-  const { match, dispatch, backToMenu, humanPlayerId, seatNames, isOnline, saveSession } = useGame();
+  const { match, dispatch, backToMenu, humanPlayerId, seatNames, isOnline, saveSession, botSeatIds } = useGame();
   const [powerUI, setPowerUI] = useState<'ouros' | 'copas' | null>(null);
   const [pendingActivation, setPendingActivation] = useState<PowerActivation | null>(null);
   const [showLastTrick, setShowLastTrick] = useState(false);
@@ -135,6 +135,7 @@ export function GameScreen() {
   const topId = ((humanPlayerId + 2) % 4) as PlayerId;
   const leftId = ((humanPlayerId + 3) % 4) as PlayerId;
   const seatName = (id: PlayerId) => seatNames?.[id] ?? `Bot ${id}`;
+  const isBotSeat = (id: PlayerId) => botSeatIds.includes(id);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -176,11 +177,25 @@ export function GameScreen() {
       )}
 
       <View style={styles.topSeat}>
-        <OpponentSeat name={seatName(topId)} cardCount={cardCountOf(hand.hands, topId)} power={hand.powers[topId]} isTurn={turn === topId} orientation="top" />
+        <OpponentSeat
+          name={seatName(topId)}
+          cardCount={cardCountOf(hand.hands, topId)}
+          power={hand.powers[topId]}
+          isTurn={turn === topId}
+          orientation="top"
+          isBot={isBotSeat(topId)}
+        />
       </View>
 
       <View style={styles.middleRow}>
-        <OpponentSeat name={seatName(leftId)} cardCount={cardCountOf(hand.hands, leftId)} power={hand.powers[leftId]} isTurn={turn === leftId} orientation="left" />
+        <OpponentSeat
+          name={seatName(leftId)}
+          cardCount={cardCountOf(hand.hands, leftId)}
+          power={hand.powers[leftId]}
+          isTurn={turn === leftId}
+          orientation="left"
+          isBot={isBotSeat(leftId)}
+        />
         <View>
           {showLastTrick && <Text style={styles.lastTrickTag}>{t('game.lastTrickTag')}</Text>}
           <TrickArea
@@ -189,7 +204,14 @@ export function GameScreen() {
             trumpSuit={trumpKnown ? activeTrump : null}
           />
         </View>
-        <OpponentSeat name={seatName(rightId)} cardCount={cardCountOf(hand.hands, rightId)} power={hand.powers[rightId]} isTurn={turn === rightId} orientation="right" />
+        <OpponentSeat
+          name={seatName(rightId)}
+          cardCount={cardCountOf(hand.hands, rightId)}
+          power={hand.powers[rightId]}
+          isTurn={turn === rightId}
+          orientation="right"
+          isBot={isBotSeat(rightId)}
+        />
       </View>
 
       <View style={styles.statusRow}>

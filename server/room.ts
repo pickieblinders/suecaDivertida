@@ -1,3 +1,4 @@
+import { pickBotName } from '../src/ai/botNames';
 import { chooseBotAction } from '../src/ai/botPlayer';
 import { Difficulty } from '../src/ai/types';
 import {
@@ -100,8 +101,9 @@ export class Room {
     if (this.started) return false;
     const seat = this.seats.find((s) => s.name === null);
     if (!seat) return false;
+    const usedNames = this.seats.filter((s) => s.name !== null).map((s) => s.name!);
     seat.isBot = true;
-    seat.name = `Bot ${seat.playerId}`;
+    seat.name = pickBotName(usedNames);
     seat.connected = true;
     return true;
   }

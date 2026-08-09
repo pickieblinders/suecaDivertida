@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { pickBotName } from '../ai/botNames';
 import { chooseBotAction } from '../ai/botPlayer';
 import { Difficulty } from '../ai/types';
 import {
@@ -10,20 +11,20 @@ import {
   matchReducer,
   MatchState,
   pendingActors,
+  PLAYER_IDS,
   PlayerId,
   powerJustActivated,
   randomSeed,
 } from '../engine';
 
 export const HUMAN_PLAYER_ID: PlayerId = 0;
+const LOCAL_BOT_SEAT_IDS = PLAYER_IDS.filter((p) => p !== HUMAN_PLAYER_ID);
 const BOT_DELAY_MS = 900;
 /** Extra breathing room after a power was just used so the on-screen "power used" toast is
  * actually noticeable before the next bot acts, instead of being instantly buried. */
 const POWER_REVEAL_DELAY_MS = 1900;
 const SETTINGS_KEY = 'sueca-divertida:settings';
 const SESSION_KEY = 'sueca-divertida:session';
-
-export const BOT_NAME_POOL = ['Pai', 'Néné', 'Picado', 'Tiago', 'CC', 'Só Ricardo', 'Marco', 'Saraiva', 'Jorge'];
 
 export interface Settings {
   difficulty: Difficulty;
@@ -32,17 +33,6 @@ export interface Settings {
 }
 
 const DEFAULT_SETTINGS: Settings = { difficulty: 'medio', targetPoints: 4, playerName: '' };
-
-function pickBotNames(count: number, excludeName: string): string[] {
-  const excluded = excludeName.trim().toLocaleLowerCase();
-  const pool = BOT_NAME_POOL.filter((n) => n.toLocaleLowerCase() !== excluded);
-  const shuffled = [...pool];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled.slice(0, count);
-}
 
 /** The UI only ever offers legal moves, but timing races (a tap landing just as a bot's move
  * resolves) can still produce a stale/invalid action. Rather than let matchReducer's throw
@@ -81,6 +71,9 @@ export interface GameContextValue {
   resumeSession: () => void;
   /** Names of other human seats that have disconnected mid-match. Always undefined locally. */
   disconnectedPlayerNames?: string[];
+  /** Seats controlled by a bot, so GameScreen can mark them — always [1,2,3] locally (a local
+   * match is always the human vs 3 bots), derived from the room's seats when online. */
+  botSeatIds: PlayerId[];
 }
 
 interface SavedSession {
@@ -126,13 +119,14 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
   const startMatch = useCallback(() => {
     const dealerId = Math.floor(Math.random() * 4) as PlayerId;
     const humanName = settings.playerName.trim() || 'Tu';
-    const botNames = pickBotNames(3, humanName);
     const names = {} as Record<PlayerId, string>;
     names[HUMAN_PLAYER_ID] = humanName;
-    let i = 0;
+    const used = [humanName];
     for (let p = 0; p < 4; p++) {
       if (p === HUMAN_PLAYER_ID) continue;
-      names[p as PlayerId] = botNames[i++];
+      const name = pickBotName(used);
+      names[p as PlayerId] = name;
+      used.push(name);
     }
     setSeatNames(names);
     setMatch(createMatch(dealerId, settings.targetPoints, randomSeed()));
@@ -243,6 +237,7 @@ export function GameControllerProvider({ children }: { children: React.ReactNode
       saveSession,
       hasSavedSession,
       resumeSession,
+      botSeatIds: LOCAL_BOT_SEAT_IDS,
     }),
     [
       match,

@@ -11,14 +11,18 @@ interface OpponentSeatProps {
   power: PlayerPower | null;
   isTurn: boolean;
   orientation: 'top' | 'left' | 'right';
+  isBot?: boolean;
 }
 
-export function OpponentSeat({ name, cardCount, power, isTurn, orientation }: OpponentSeatProps) {
+export function OpponentSeat({ name, cardCount, power, isTurn, orientation, isBot }: OpponentSeatProps) {
   const fanCount = Math.min(cardCount, 5);
   return (
     <View style={[styles.container, isTurn && styles.active]}>
       <View style={styles.info}>
-        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.name}>
+          {name}
+          {isBot ? ' 🤖' : ''}
+        </Text>
         <PowerBadge power={power} reveal={!!power?.used} />
       </View>
       <View style={orientation === 'top' ? styles.fanRow : styles.fanColumn}>

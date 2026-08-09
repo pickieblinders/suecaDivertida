@@ -1,5 +1,6 @@
 import { handReducer } from '../../engine/handReducer';
 import { dealHand } from '../../engine/handSetup';
+import { strengthIndex } from '../../engine/ranking';
 import { createRng } from '../../engine/rng';
 import { cardPointsTotal } from '../../engine/scoring';
 import { whoseTurn } from '../../engine/selectors';
@@ -18,6 +19,7 @@ function play(playerId: PlayerId, playIndex: number, c: PlayingCard): PlayedCard
     playIndex,
     effectiveSuit: c.suit,
     effectiveRank: c.rank,
+    effectiveStrength: strengthIndex(c.rank),
     modifiedSuit: false,
     modifiedRank: false,
     ourosActivated: false,

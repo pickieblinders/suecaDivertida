@@ -1,5 +1,5 @@
 import { HandAction } from '../engine/actions';
-import { shiftedRank } from '../engine/ranking';
+import { shiftedRank, shiftedStrength, strengthIndex } from '../engine/ranking';
 import { currentTrick, legalCardIdsWithoutPower, unusedPower } from '../engine/selectors';
 import { resolveTrickWinner } from '../engine/trickResolution';
 import {
@@ -141,6 +141,7 @@ function choosePlay(hand: HandState, playerId: PlayerId, profile: DifficultyProf
             playIndex: trick.plays.length,
             effectiveSuit: activeTrump,
             effectiveRank: cheapest.rank,
+            effectiveStrength: strengthIndex(cheapest.rank),
             modifiedSuit: true,
             modifiedRank: false,
             ourosActivated: true,
@@ -187,8 +188,9 @@ function choosePausDecision(hand: HandState, playerId: PlayerId, profile: Diffic
   const trick = hand.tricks[hand.tricks.length - 1];
   const myPlay = trick.plays.find((p) => p.playerId === playerId)!;
   const boostedRank = shiftedRank(myPlay.card.rank, hand.mode!);
+  const boostedStrength = shiftedStrength(myPlay.card.rank, hand.mode!);
   const hypotheticalPlays = trick.plays.map((p) =>
-    p.playerId === playerId ? { ...p, effectiveRank: boostedRank, modifiedRank: true } : p
+    p.playerId === playerId ? { ...p, effectiveRank: boostedRank, effectiveStrength: boostedStrength, modifiedRank: true } : p
   );
   const currentWinner = resolveTrickWinner(trick.plays, trick.ledSuit!, hand.trump!);
   const hypotheticalWinner = resolveTrickWinner(hypotheticalPlays, trick.ledSuit!, hand.trump!);

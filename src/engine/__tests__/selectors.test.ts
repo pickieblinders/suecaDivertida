@@ -1,3 +1,4 @@
+import { strengthIndex } from '../ranking';
 import { legalCardIdsWithoutPower, trumpHasBeenCut } from '../selectors';
 import { HandState, PlayedCard, PlayingCard, Trick } from '../types';
 
@@ -12,6 +13,7 @@ function play(playerId: 0 | 1 | 2 | 3, playIndex: number, c: PlayingCard, effect
     playIndex,
     effectiveSuit,
     effectiveRank: c.rank,
+    effectiveStrength: strengthIndex(c.rank),
     modifiedSuit: effectiveSuit !== c.suit,
     modifiedRank: false,
     ourosActivated: effectiveSuit !== c.suit,

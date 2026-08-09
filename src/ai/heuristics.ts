@@ -21,6 +21,7 @@ export function wouldWinTrick(playerId: PlayerId, candidate: PlayingCard, trick:
     playIndex: trick.plays.length,
     effectiveSuit: candidate.suit,
     effectiveRank: candidate.rank,
+    effectiveStrength: strengthIndex(candidate.rank),
     modifiedSuit: false,
     modifiedRank: false,
     ourosActivated: false,

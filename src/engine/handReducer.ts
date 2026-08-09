@@ -1,6 +1,6 @@
 import { HandAction } from './actions';
 import { dealPowers } from './handSetup';
-import { shiftedRank } from './ranking';
+import { shiftedRank, shiftedStrength, strengthIndex } from './ranking';
 import { computeHandResult, handNeedsTieBreak } from './scoring';
 import { currentTrick, exchangePlayers, legalCardIdsWithoutPower, unusedPower, whoseTurn } from './selectors';
 import { resolveTrickWinner } from './trickResolution';
@@ -157,6 +157,7 @@ function playCard(
     playIndex,
     effectiveSuit,
     effectiveRank: playedCardObj.rank,
+    effectiveStrength: strengthIndex(playedCardObj.rank),
     modifiedSuit,
     modifiedRank: false,
     ourosActivated: modifiedSuit,
@@ -194,8 +195,9 @@ function playCard(
 function pausCouldChangeWinningTeam(trick: Trick, playerId: PlayerId, mode: HandState['mode'], trump: NonNullable<HandState['trump']>): boolean {
   const myPlay = trick.plays.find((p) => p.playerId === playerId)!;
   const boostedRank = shiftedRank(myPlay.card.rank, mode!);
+  const boostedStrength = shiftedStrength(myPlay.card.rank, mode!);
   const hypotheticalPlays = trick.plays.map((p) =>
-    p.playerId === playerId ? { ...p, effectiveRank: boostedRank, modifiedRank: true } : p
+    p.playerId === playerId ? { ...p, effectiveRank: boostedRank, effectiveStrength: boostedStrength, modifiedRank: true } : p
   );
   const currentWinner = resolveTrickWinner(trick.plays, trick.ledSuit!, trump);
   const hypotheticalWinner = resolveTrickWinner(hypotheticalPlays, trick.ledSuit!, trump);
@@ -220,7 +222,12 @@ function activatePaus(hand: HandState, playerId: PlayerId, asJoker: boolean): Ha
   const trick = hand.tricks[hand.tricks.length - 1];
   const plays = trick.plays.map((p) =>
     p.playerId === playerId
-      ? { ...p, effectiveRank: shiftedRank(p.card.rank, hand.mode!), modifiedRank: true }
+      ? {
+          ...p,
+          effectiveRank: shiftedRank(p.card.rank, hand.mode!),
+          effectiveStrength: shiftedStrength(p.card.rank, hand.mode!),
+          modifiedRank: true,
+        }
       : p
   );
   const tricks = hand.tricks.slice(0, -1).concat([{ ...trick, plays }]);

@@ -82,7 +82,13 @@ export interface PlayedCard {
   card: PlayingCard;
   playIndex: number;
   effectiveSuit: Suit;
+  /** Display-only rank, capped to a real card face ('2'..'A') — see {@link effectiveStrength}
+   * for the actual comparison value, which a Paus boost can push past that cap. */
   effectiveRank: Rank;
+  /** The value actually used to resolve the trick. Equal to `strengthIndex(effectiveRank)` for
+   * an unmodified play; for a Paus-boosted 7 or A it goes past the top of that scale (there's no
+   * card face above Ace to display, but the boosted card still wins outright over a real one). */
+  effectiveStrength: number;
   modifiedSuit: boolean;
   modifiedRank: boolean;
   /** True once this play resolved a "must exchange for a different suit" via Ouros/Joker-Ouros. */
