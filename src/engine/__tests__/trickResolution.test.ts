@@ -49,28 +49,38 @@ describe('resolveTrickWinner', () => {
     expect(resolveTrickWinner(plays, 'paus', trump)).toBe(1);
   });
 
-  it('the original secret trump beats a later Espadas-declared trump outright, regardless of strength', () => {
-    const trump: TrumpState = { history: ['copas', 'paus'] }; // copas is the original; paus declared later via Espadas
+  it('when two different active trump suits clash, the higher-strength card wins outright — suit and play order are irrelevant', () => {
+    const trump: TrumpState = { history: ['copas', 'paus'] }; // paus declared later via Espadas
     const plays = [
-      play(0, 0, card('copas', '2')), // weakest possible card, but the original trump suit
-      play(1, 1, card('paus', 'A')), // highest possible card, but a later Espadas-declared suit
+      play(0, 0, card('copas', '3')), // weaker suit-wise "older" trump, but higher strength
+      play(1, 1, card('paus', '2')), // "newer" trump suit, played later, but lower strength
       play(2, 2, card('espadas', '7')),
       play(3, 3, card('ouros', 'K')),
     ];
-    expect(resolveTrickWinner(plays, 'copas', trump)).toBe(0);
+    expect(resolveTrickWinner(plays, 'copas', trump)).toBe(0); // 3 beats 2, regardless of suit or order
   });
 
-  it('when neither clashing trump suit is the original (multiple Espadas activations), the one played later wins regardless of strength', () => {
-    // copas is the original trump but nobody plays it here, so it can't overshadow the clash —
-    // paus and espadas were both declared later via Espadas, so neither is "original".
-    const trump: TrumpState = { history: ['copas', 'paus', 'espadas'] };
+  it('when two different trump suits tie exactly on strength, an unmodified card still beats a power-modified one', () => {
+    const trump: TrumpState = { history: ['copas', 'paus'] };
     const plays = [
-      play(0, 0, card('ouros', 'K')), // follows the led suit, not trump-relevant
-      play(1, 1, card('paus', 'A')), // highest possible card, but played before the espadas cut
-      play(2, 2, card('espadas', '2')), // weakest possible card, but played after — and neither suit is original
-      play(3, 3, card('ouros', '2')),
+      // Paus-suited card boosted by the Paus power to effective '7' strength.
+      play(0, 0, card('paus', '5'), { effectiveRank: '7', effectiveStrength: strengthIndex('7'), modifiedRank: true }),
+      play(1, 1, card('copas', '7')), // different trump suit, original 7, same effective strength
+      play(2, 2, card('espadas', '2')),
+      play(3, 3, card('ouros', 'K')),
     ];
-    expect(resolveTrickWinner(plays, 'ouros', trump)).toBe(2);
+    expect(resolveTrickWinner(plays, 'copas', trump)).toBe(1);
+  });
+
+  it('when two different trump suits tie exactly on strength and both are modified, whichever was played later wins', () => {
+    const trump: TrumpState = { history: ['copas', 'paus'] };
+    const plays = [
+      play(0, 0, card('paus', '5'), { effectiveRank: '7', effectiveStrength: strengthIndex('7'), modifiedRank: true }),
+      play(1, 1, card('copas', '5'), { effectiveRank: '7', effectiveStrength: strengthIndex('7'), modifiedRank: true }),
+      play(2, 2, card('espadas', '2')),
+      play(3, 3, card('ouros', 'K')),
+    ];
+    expect(resolveTrickWinner(plays, 'copas', trump)).toBe(1); // played after index 0
   });
 
   it('an unmodified card beats a power-modified card on an exact strength tie', () => {
