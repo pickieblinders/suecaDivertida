@@ -29,20 +29,6 @@ export function hasSuit(hand: HandState, playerId: PlayerId, suit: string): bool
   return hand.hands[playerId].some((c) => c.suit === suit);
 }
 
-/** True once any active trump suit has actually cut a trick (a player, unable to follow the
- * led suit, played trump) — the conventional signal that it's now fine to lead trump. */
-export function trumpHasBeenCut(hand: HandState): boolean {
-  const trumpSuits = hand.trump?.history;
-  if (!trumpSuits || trumpSuits.length === 0) return false;
-  for (const trick of hand.tricks) {
-    if (!trick.ledSuit) continue;
-    for (const play of trick.plays) {
-      if (play.effectiveSuit !== trick.ledSuit && trumpSuits.includes(play.effectiveSuit)) return true;
-    }
-  }
-  return false;
-}
-
 /** Cards this player may legally play right now WITHOUT activating a power. `cardsOverride`
  * lets a caller check legality against a hypothetical hand (e.g. the Copas power's post-swap
  * hand) instead of the player's actual current hand. */
@@ -50,13 +36,7 @@ export function legalCardIdsWithoutPower(hand: HandState, playerId: PlayerId, ca
   const trick = currentTrick(hand);
   const cards = cardsOverride ?? hand.hands[playerId];
   if (!trick || trick.plays.length === 0 || !trick.ledSuit) {
-    // Leading: trump can't open the trick unless it's the only suit left in hand, or trump
-    // has already been cut into at least once this hand.
-    const trumpSuits = hand.trump?.history;
-    if (trumpSuits && trumpSuits.length > 0 && !trumpHasBeenCut(hand)) {
-      const nonTrump = cards.filter((c) => !trumpSuits.includes(c.suit));
-      if (nonTrump.length > 0) return nonTrump.map((c) => c.id);
-    }
+    // Leading: any card, including trump, is fair game from the very first trick.
     return cards.map((c) => c.id);
   }
   const ledSuit = trick.ledSuit;

@@ -105,6 +105,17 @@ export function GameScreen() {
   const trumpKnown = !!hand.trump && (hand.dealerId === humanPlayerId || !['secretTrump', 'modeChoice', 'cardExchange'].includes(hand.phase));
   const activeTrump = hand.trump ? hand.trump.history[hand.trump.history.length - 1] : null;
 
+  // Like the physical trump card in classic Sueca, the dealer's secretly-picked trump stays
+  // marked in their own hand for the first few tricks (or until they play it, if sooner) so
+  // they don't have to remember which one it was. Only the dealer sees this — everyone else
+  // only ever learns the suit, never the specific card.
+  const secretTrumpCardId = hand.trumpLog.find((e) => e.source === 'secret')?.cardId ?? null;
+  const resolvedTricksSoFar = hand.tricks.filter((t) => t.winnerId !== null).length;
+  const trumpCardHighlightId =
+    hand.dealerId === humanPlayerId && secretTrumpCardId !== null && resolvedTricksSoFar < 3
+      ? secretTrumpCardId
+      : null;
+
   const rawHandCards = ownHandCards(hand, humanPlayerId);
   const pendingCopas =
     pendingActivation && (pendingActivation.type === 'copas' || pendingActivation.type === 'joker-copas') ? pendingActivation : null;
@@ -248,7 +259,13 @@ export function GameScreen() {
           <PowerBadge power={power} reveal />
           <Text style={styles.infoHint}>ⓘ</Text>
         </Pressable>
-        <Hand cards={sortedForDisplay(displayHandCards)} legalIds={baseLegal} onSelect={playCard} />
+        {trumpCardHighlightId && <Text style={styles.trumpCardHint}>{t('game.yourTrumpCardHint')}</Text>}
+        <Hand
+          cards={sortedForDisplay(displayHandCards)}
+          legalIds={baseLegal}
+          highlightedId={trumpCardHighlightId}
+          onSelect={playCard}
+        />
       </View>
 
       <SecretTrumpModal />
@@ -414,6 +431,7 @@ const styles = StyleSheet.create({
   bottomBar: { paddingBottom: 4 },
   yourPowerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center', marginBottom: 2 },
   infoHint: { color: '#cfcfcf', fontSize: 12 },
+  trumpCardHint: { color: '#4caf7d', fontSize: 11, fontWeight: '700', textAlign: 'center', marginBottom: 2 },
   powerOffer: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 4 },
   powerOfferButton: { backgroundColor: '#f4c542', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
   powerOfferButtonText: { color: '#1a1a1a', fontWeight: '700', fontSize: 13 },
