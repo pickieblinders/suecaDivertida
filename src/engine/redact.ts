@@ -30,12 +30,12 @@ function redactWindow<T extends { eligible: PlayerId[]; decided: PlayerId[] }>(
   return { ...win, eligible: win.eligible.filter((p) => p === viewerId), decided: win.decided.filter((p) => p === viewerId) };
 }
 
-/** Hidden entirely while trump itself is still secret; once known, the suit/source/player of
- * each change is public, but `cardId` (which would reveal an exact card sitting in the dealer's
- * still-hidden hand) only stays visible to that same player. */
-function redactTrumpLog(trumpLog: TrumpEvent[], trumpKnown: boolean, viewerId: PlayerId): TrumpEvent[] {
-  if (!trumpKnown) return [];
-  return trumpLog.map((e) => (e.playerId === viewerId ? e : { suit: e.suit, source: e.source, playerId: e.playerId }));
+/** Hidden entirely while trump itself is still secret. Once known, every field is public —
+ * including which exact card it was — same as the face-up trump card in classic Sueca: it's
+ * only secret during the pick itself, not afterward. Safe because `cardId`/`rank` are stored
+ * directly on the event rather than looked up from the dealer's still-private hand. */
+function redactTrumpLog(trumpLog: TrumpEvent[], trumpKnown: boolean): TrumpEvent[] {
+  return trumpKnown ? trumpLog : [];
 }
 
 export function redactHandForViewer(hand: HandState, viewerId: PlayerId): RedactedHandState {
@@ -69,7 +69,7 @@ export function redactHandForViewer(hand: HandState, viewerId: PlayerId): Redact
 
   const pausWindow = redactWindow(hand.pausWindow, viewerId);
   const espadasWindow = redactWindow(hand.espadasWindow, viewerId);
-  const trumpLog = redactTrumpLog(hand.trumpLog, trumpKnown, viewerId);
+  const trumpLog = redactTrumpLog(hand.trumpLog, trumpKnown);
 
   const {
     hands: _h,

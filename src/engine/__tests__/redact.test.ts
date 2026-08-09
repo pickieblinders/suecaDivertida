@@ -34,6 +34,19 @@ describe('redactHandForViewer', () => {
     expect(otherView.trump).toEqual({ history: ['espadas'] });
   });
 
+  it('reveals the exact trump card (not just the suit) to every seat once trump is known, like the face-up card in classic Sueca', () => {
+    let hand = dealHand(0, 1, 7);
+    hand = {
+      ...hand,
+      trump: { history: ['espadas'] },
+      trumpLog: [{ suit: 'espadas', source: 'secret', playerId: 0, cardId: 'espadas-K', rank: 'K' }],
+      phase: 'playing',
+    };
+
+    const otherView = redactHandForViewer(hand, 2);
+    expect(otherView.trumpLog).toEqual([{ suit: 'espadas', source: 'secret', playerId: 0, cardId: 'espadas-K', rank: 'K' }]);
+  });
+
   it('never reveals another seat\'s power type while it is still unused, only whether it has been used', () => {
     const hand = dealHand(0, 1, 7);
     const withPowers = {

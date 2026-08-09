@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HandState, legalCardIdsWithoutPower, PlayerId, powerJustActivated, PowerActivation, PowerType, teamOf, Trick, unusedPower, whoseTurn } from '../engine';
 import { sortedForDisplay } from '../components/cardSort';
+import { displayRank } from '../components/Card';
 import { BackMenuModal } from '../components/game/BackMenuModal';
 import { DisconnectedNoticeModal } from '../components/game/DisconnectedNoticeModal';
 import { CopasModal, OurosModal } from '../components/game/PlayPowerModal';
@@ -105,16 +106,18 @@ export function GameScreen() {
   const trumpKnown = !!hand.trump && (hand.dealerId === humanPlayerId || !['secretTrump', 'modeChoice', 'cardExchange'].includes(hand.phase));
   const activeTrump = hand.trump ? hand.trump.history[hand.trump.history.length - 1] : null;
 
-  // Like the physical trump card in classic Sueca, the dealer's secretly-picked trump stays
-  // marked in their own hand for the first few tricks (or until they play it, if sooner) so
-  // they don't have to remember which one it was. Only the dealer sees this — everyone else
-  // only ever learns the suit, never the specific card.
-  const secretTrumpCardId = hand.trumpLog.find((e) => e.source === 'secret')?.cardId ?? null;
+  // Like the face-up trump card in classic Sueca, the exact card that set trump stays visible
+  // to everyone (not just the dealer) for the first few tricks, or until it's actually played
+  // if that happens sooner — after that it fades back to just the suit, same as before.
+  // Local play has no redaction layer (the raw HandState is always fully populated), so
+  // `trumpKnown` is what actually gates visibility here — hand.trumpLog itself is populated
+  // the moment the dealer picks, long before other players are supposed to know about it.
+  const secretTrumpEvent = trumpKnown ? hand.trumpLog.find((e) => e.source === 'secret') ?? null : null;
   const resolvedTricksSoFar = hand.tricks.filter((t) => t.winnerId !== null).length;
-  const trumpCardHighlightId =
-    hand.dealerId === humanPlayerId && secretTrumpCardId !== null && resolvedTricksSoFar < 3
-      ? secretTrumpCardId
-      : null;
+  const secretTrumpCardPlayed =
+    !!secretTrumpEvent && hand.tricks.some((t) => t.plays.some((p) => p.card.id === secretTrumpEvent.cardId));
+  const trumpCardStillVisible = !!secretTrumpEvent && resolvedTricksSoFar < 3 && !secretTrumpCardPlayed;
+  const trumpCardHighlightId = trumpCardStillVisible ? secretTrumpEvent!.cardId! : null;
 
   const rawHandCards = ownHandCards(hand, humanPlayerId);
   const pendingCopas =
@@ -171,7 +174,13 @@ export function GameScreen() {
           )}
           <View style={styles.hudTrump}>
             <Text style={styles.hudLabel}>{t('game.trump')}</Text>
-            <Text style={styles.hudTrumpValue}>{trumpKnown && activeTrump ? SUIT_SYMBOL[activeTrump] : '?'}</Text>
+            <Text style={styles.hudTrumpValue}>
+              {trumpKnown && activeTrump
+                ? trumpCardStillVisible && secretTrumpEvent?.rank && secretTrumpEvent.suit === activeTrump
+                  ? `${displayRank(secretTrumpEvent.rank, t)}${SUIT_SYMBOL[activeTrump]}`
+                  : SUIT_SYMBOL[activeTrump]
+                : '?'}
+            </Text>
           </View>
           <Pressable onPress={() => setLogVisible(true)} hitSlop={8}>
             <Text style={styles.logButton}>📜</Text>
@@ -259,7 +268,9 @@ export function GameScreen() {
           <PowerBadge power={power} reveal />
           <Text style={styles.infoHint}>ⓘ</Text>
         </Pressable>
-        {trumpCardHighlightId && <Text style={styles.trumpCardHint}>{t('game.yourTrumpCardHint')}</Text>}
+        {hand.dealerId === humanPlayerId && trumpCardHighlightId && (
+          <Text style={styles.trumpCardHint}>{t('game.yourTrumpCardHint')}</Text>
+        )}
         <Hand
           cards={sortedForDisplay(displayHandCards)}
           legalIds={baseLegal}

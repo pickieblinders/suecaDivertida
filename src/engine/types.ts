@@ -117,6 +117,10 @@ export interface TrumpEvent {
   playerId: PlayerId;
   /** Only set for the initial secret pick — the literal card whose suit became trump. */
   cardId?: string;
+  /** Same card's rank, stored directly rather than looked up from a hand — like classic Sueca's
+   * face-up trump card, this is shown to every player once trump is known, so it must be safe
+   * to read without reaching into the dealer's still-private hand. */
+  rank?: Rank;
 }
 
 export type HandPhase =

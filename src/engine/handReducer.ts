@@ -54,7 +54,7 @@ function chooseSecretTrump(hand: HandState, playerId: PlayerId, cardId: string):
   if (hand.phase !== 'secretTrump') throw new Error('Not the secret trump phase');
   if (playerId !== hand.dealerId) throw new Error('Only the dealer chooses the secret trump');
   const card = findCard(hand.hands[playerId], cardId);
-  const trumpLog = [...hand.trumpLog, { suit: card.suit, source: 'secret' as const, playerId, cardId: card.id }];
+  const trumpLog = [...hand.trumpLog, { suit: card.suit, source: 'secret' as const, playerId, cardId: card.id, rank: card.rank }];
   return { ...hand, trump: { history: [card.suit] }, trumpLog, phase: 'modeChoice' };
 }
 
