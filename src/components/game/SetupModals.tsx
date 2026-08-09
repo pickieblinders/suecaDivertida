@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { exchangePlayers, nextPlayer } from '../../engine';
 import { useGame } from '../../state/GameController';
@@ -40,6 +40,7 @@ export function ModeChoiceModal() {
   const hand = match?.hand ?? null;
   const chooser = hand ? nextPlayer(hand.dealerId) : null;
   const visible = !!hand && hand.phase === 'modeChoice' && chooser === humanPlayerId;
+  const myCards = hand?.hands[humanPlayerId] ? sortedForDisplay(hand.hands[humanPlayerId]) : undefined;
 
   return (
     <Modal visible={visible} transparent animationType="none">
@@ -47,6 +48,13 @@ export function ModeChoiceModal() {
         <View style={s.sheet}>
           <Text style={s.title}>{t('setup.modeChoiceTitle')}</Text>
           <Text style={s.body}>{t('setup.modeChoicePrompt')}</Text>
+          <ScrollView style={styles.handScroll} contentContainerStyle={styles.grid}>
+            {Array.isArray(myCards) && myCards.map((card) => (
+              <View key={card.id} style={styles.cardWrap}>
+                <Card card={card} size="small" />
+              </View>
+            ))}
+          </ScrollView>
           <Pressable
             style={styles.optionButton}
             onPress={() => dispatch({ type: 'CHOOSE_MODE', playerId: humanPlayerId, mode: 'normal' })}
@@ -139,6 +147,7 @@ const styles = StyleSheet.create({
     marginVertical: 12,
   },
   cardWrap: { margin: 2 },
+  handScroll: { maxHeight: 220, flexGrow: 0 },
   optionButton: {
     backgroundColor: '#ffffff14',
     borderRadius: 10,
