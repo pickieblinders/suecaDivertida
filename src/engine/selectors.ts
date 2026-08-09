@@ -1,4 +1,4 @@
-import { nextPlayer, HandState, PLAYER_IDS, PlayerId, PowerType, Trick } from './types';
+import { nextPlayer, HandState, PLAYER_IDS, PlayerId, PlayingCard, PowerType, Trick } from './types';
 
 /** The two players (never the dealer or the mode-chooser) who blind-swap cards during setup. */
 export function exchangePlayers(hand: HandState): [PlayerId, PlayerId] {
@@ -43,10 +43,12 @@ export function trumpHasBeenCut(hand: HandState): boolean {
   return false;
 }
 
-/** Cards this player may legally play right now WITHOUT activating a power. */
-export function legalCardIdsWithoutPower(hand: HandState, playerId: PlayerId): string[] {
+/** Cards this player may legally play right now WITHOUT activating a power. `cardsOverride`
+ * lets a caller check legality against a hypothetical hand (e.g. the Copas power's post-swap
+ * hand) instead of the player's actual current hand. */
+export function legalCardIdsWithoutPower(hand: HandState, playerId: PlayerId, cardsOverride?: PlayingCard[]): string[] {
   const trick = currentTrick(hand);
-  const cards = hand.hands[playerId];
+  const cards = cardsOverride ?? hand.hands[playerId];
   if (!trick || trick.plays.length === 0 || !trick.ledSuit) {
     // Leading: trump can't open the trick unless it's the only suit left in hand, or trump
     // has already been cut into at least once this hand.

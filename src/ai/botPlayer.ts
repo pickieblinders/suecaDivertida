@@ -164,7 +164,13 @@ function choosePlay(hand: HandState, playerId: PlayerId, profile: DifficultyProf
     if (wantsReclaim) {
       const take = pickBestCard(reclaimable);
       const give = pickWorstCard(hand.hands[playerId].filter((c) => c.id !== chosenCard.id));
-      if (give) {
+      // Swapping give/take can change which suit the player is holding of the led suit, which
+      // can in turn make the already-chosen card illegal to play post-swap (e.g. reclaiming a
+      // card of the led suit while void forces following it instead). Only activate if the play
+      // still holds up against the resulting hand.
+      const postSwapHand = give ? hand.hands[playerId].filter((c) => c.id !== give.id).concat([take]) : null;
+      const stillLegal = postSwapHand && legalCardIdsWithoutPower(hand, playerId, postSwapHand).includes(chosenCard.id);
+      if (give && stillLegal) {
         powerActivation =
           power.power === 'copas'
             ? { type: 'copas', giveCardId: give.id, takeCardId: take.id }

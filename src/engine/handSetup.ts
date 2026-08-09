@@ -33,6 +33,7 @@ export function dealHand(dealerId: PlayerId, handNumber: number, seed: number): 
     currentTrickIndex: 0,
     pausWindow: null,
     espadasWindow: null,
+    trumpLog: [],
     exchangeSubmissions: {},
     result: null,
   };

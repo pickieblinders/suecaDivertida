@@ -102,6 +102,17 @@ export interface TrumpState {
   history: Suit[];
 }
 
+/** One entry per time the trump suit was set — the dealer's secret pick, then any later
+ * Espadas activations — kept purely for the game log, since `TrumpState.history` alone can't
+ * say which card or player was behind a given suit. */
+export interface TrumpEvent {
+  suit: Suit;
+  source: 'secret' | 'espadas';
+  playerId: PlayerId;
+  /** Only set for the initial secret pick — the literal card whose suit became trump. */
+  cardId?: string;
+}
+
 export type HandPhase =
   | 'dealing'
   | 'secretTrump'
@@ -156,6 +167,7 @@ export interface HandState {
   currentTrickIndex: number;
   pausWindow: PendingPausWindow | null;
   espadasWindow: PendingEspadasWindow | null;
+  trumpLog: TrumpEvent[];
   exchangeSubmissions: Partial<Record<PlayerId, string[]>>;
   result: HandResult | null;
 }

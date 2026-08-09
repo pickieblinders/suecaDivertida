@@ -104,10 +104,19 @@ export function GameScreen() {
   const trumpKnown = !!hand.trump && (hand.dealerId === humanPlayerId || !['secretTrump', 'modeChoice', 'cardExchange'].includes(hand.phase));
   const activeTrump = hand.trump ? hand.trump.history[hand.trump.history.length - 1] : null;
 
-  const baseLegal = new Set(isHumanTurn ? legalCardIdsWithoutPower(hand, humanPlayerId) : []);
-  if (pendingActivation && (pendingActivation.type === 'copas' || pendingActivation.type === 'joker-copas')) {
-    baseLegal.delete(pendingActivation.giveCardId);
-  }
+  const rawHandCards = ownHandCards(hand, humanPlayerId);
+  const pendingCopas =
+    pendingActivation && (pendingActivation.type === 'copas' || pendingActivation.type === 'joker-copas') ? pendingActivation : null;
+  // Copas swaps a card out of hand for one from the team's cemetery BEFORE the play is chosen —
+  // so the card the player actually taps has to come from the resulting hand (which may now
+  // include the reclaimed card), not the pre-swap hand. Using the pre-swap hand here was the bug:
+  // if the given-away card was the only legal follow, baseLegal went empty and the turn hard-locked.
+  const displayHandCards = pendingCopas
+    ? rawHandCards
+        .filter((c) => c.id !== pendingCopas.giveCardId)
+        .concat(hand.cemeteries[humanTeam].filter((c) => c.id === pendingCopas.takeCardId))
+    : rawHandCards;
+  const baseLegal = new Set(isHumanTurn ? legalCardIdsWithoutPower(hand, humanPlayerId, displayHandCards) : []);
 
   const clearPending = () => {
     setPendingActivation(null);
@@ -202,6 +211,7 @@ export function GameScreen() {
           onCancel={clearPending}
         />
       )}
+      <PausWindowModal />
 
       <View style={styles.bottomBar}>
         <Pressable style={styles.yourPowerRow} onPress={() => power && setPowerInfoVisible(true)} hitSlop={4}>
@@ -209,13 +219,12 @@ export function GameScreen() {
           <PowerBadge power={power} reveal />
           {power && <Text style={styles.infoHint}>ⓘ</Text>}
         </Pressable>
-        <Hand cards={ownHandCards(hand, humanPlayerId)} legalIds={baseLegal} onSelect={playCard} />
+        <Hand cards={sortedForDisplay(displayHandCards)} legalIds={baseLegal} onSelect={playCard} />
       </View>
 
       <SecretTrumpModal />
       <ModeChoiceModal />
       <ExchangeModal />
-      <PausWindowModal />
       <EspadasWindowModal />
       <HandResultModal />
       <MatchResultModal />
@@ -253,7 +262,7 @@ export function GameScreen() {
       />
       <CopasModal
         visible={powerUI === 'copas'}
-        handCards={ownHandCards(hand, humanPlayerId)}
+        handCards={rawHandCards}
         cemeteryCards={hand.cemeteries[humanTeam]}
         onClose={() => setPowerUI(null)}
         onConfirm={(give, take) => {

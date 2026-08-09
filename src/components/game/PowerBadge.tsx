@@ -6,14 +6,17 @@ import { PlayerPower } from '../../engine';
 
 interface PowerBadgeProps {
   power: PlayerPower | null;
-  /** Reveal the actual power type (only for the human's own seat). */
+  /** Reveal the actual power (the human's own seat always; an opponent's only once they've
+   * actually used it — using a power is what makes it public knowledge). */
   reveal: boolean;
 }
 
 export function PowerBadge({ power, reveal }: PowerBadgeProps) {
   const { t } = useTranslation();
   if (!power) return null;
-  const label = reveal ? t(`powers.${power.power}.name`) : '?';
+  // `power.power` can be missing even when `reveal` is true if it's coming from a server build
+  // that predates revealing used powers — fall back to '?' rather than a broken label.
+  const label = reveal && power.power ? t(`powers.${power.usedAs ?? power.power}.name`) : '?';
   return (
     <View style={[styles.badge, power.used ? styles.used : styles.available]}>
       <Text style={[styles.text, power.used && styles.textUsed]}>{label}</Text>

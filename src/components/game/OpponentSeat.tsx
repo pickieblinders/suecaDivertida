@@ -19,7 +19,7 @@ export function OpponentSeat({ name, cardCount, power, isTurn, orientation }: Op
     <View style={[styles.container, isTurn && styles.active]}>
       <View style={styles.info}>
         <Text style={styles.name}>{name}</Text>
-        <PowerBadge power={power} reveal={false} />
+        <PowerBadge power={power} reveal={!!power?.used} />
       </View>
       <View style={orientation === 'top' ? styles.fanRow : styles.fanColumn}>
         {Array.from({ length: fanCount }).map((_, i) => (

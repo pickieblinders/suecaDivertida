@@ -7,7 +7,7 @@ import { PlayingCard, Rank, Suit } from '../engine';
 const SUIT_SYMBOL: Record<Suit, string> = { paus: '♣', ouros: '♦', copas: '♥', espadas: '♠' };
 const RED_SUITS: Suit[] = ['ouros', 'copas'];
 
-function displayRank(rank: Rank, t: (key: string) => string): string {
+export function displayRank(rank: Rank, t: (key: string) => string): string {
   if (rank === 'J' || rank === 'Q' || rank === 'K') return t(`ranks.${rank}`);
   return rank;
 }

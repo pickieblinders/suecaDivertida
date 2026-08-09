@@ -41,6 +41,7 @@ function skeletonHand(overrides: Partial<HandState>): HandState {
     currentTrickIndex: 0,
     pausWindow: null,
     espadasWindow: null,
+    trumpLog: [],
     exchangeSubmissions: {},
     result: null,
     ...overrides,

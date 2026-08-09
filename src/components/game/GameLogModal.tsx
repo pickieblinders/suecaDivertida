@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { HandState, MatchState, nextPlayer, PLAYER_IDS, PlayerId, teamOf } from '../../engine';
+import { HandState, MatchState, nextPlayer, PLAYER_IDS, PlayerId, Rank, teamOf } from '../../engine';
+import { displayRank } from '../Card';
 import { sharedStyles as s } from './sharedStyles';
 
 const SUIT_SYMBOL: Record<string, string> = { paus: '♣', ouros: '♦', copas: '♥', espadas: '♠' };
@@ -25,6 +26,11 @@ export function GameLogModal({ visible, match, hand, humanPlayerId, seatName, on
   const humanTeam = teamOf(humanPlayerId);
   const modeChooser = nextPlayer(hand.dealerId);
   const modeLabel = (mode: string) => (mode === 'normal' ? t('game.modeShortNormal') : t('game.modeShortInvertida'));
+  const cardLabel = (suit: string, rank: Rank) => `${displayRank(rank, t)}${SUIT_SYMBOL[suit] ?? ''}`;
+  const cardLabelFromId = (cardId: string) => {
+    const [suit, rank] = cardId.split('-');
+    return cardLabel(suit, rank as Rank);
+  };
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -57,16 +63,23 @@ export function GameLogModal({ visible, match, hand, humanPlayerId, seatName, on
             {hand.mode && (
               <Text style={styles.line}>{t('game.modeChosenBy', { name: seatName(modeChooser), mode: modeLabel(hand.mode) })}</Text>
             )}
-            {hand.trump && (
-              <Text style={styles.line}>
-                {t('game.trumpChanges', { suits: hand.trump.history.map((suit) => SUIT_SYMBOL[suit]).join(' → ') })}
+            {(hand.trumpLog ?? []).map((event, i) => (
+              <Text key={i} style={styles.line}>
+                {event.source === 'secret'
+                  ? t('game.trumpInitialLine', {
+                      name: seatName(event.playerId),
+                      card: event.cardId ? cardLabelFromId(event.cardId) : SUIT_SYMBOL[event.suit],
+                    })
+                  : t('game.trumpChangedLine', { name: seatName(event.playerId), suit: SUIT_SYMBOL[event.suit] })}
               </Text>
-            )}
+            ))}
 
             <Text style={styles.sectionHeader}>{t('game.powersSection')}</Text>
             {PLAYER_IDS.map((p) => {
               const pw = hand.powers[p];
-              if (!pw) return null;
+              // A redacted view of an opponent's still-unused power carries no `power` field —
+              // there's nothing legitimate to log about it yet.
+              if (!pw || !pw.power) return null;
               const powerName = t(`powers.${pw.usedAs ?? pw.power}.name`);
               return (
                 <Text key={p} style={styles.line}>
@@ -80,13 +93,17 @@ export function GameLogModal({ visible, match, hand, humanPlayerId, seatName, on
             {hand.tricks.map((trick, i) => (
               <View key={i} style={styles.trickBlock}>
                 <Text style={styles.trickHeader}>{t('game.trickNumber', { number: i + 1 })}</Text>
-                {trick.plays.map((play, j) => (
-                  <Text key={j} style={styles.line}>
-                    {seatName(play.playerId)}: {play.card.rank}
-                    {SUIT_SYMBOL[play.card.suit]}
-                    {(play.modifiedSuit || play.modifiedRank) && ` (${t('game.viaPowerTag')})`}
-                  </Text>
-                ))}
+                {trick.plays.map((play, j) => {
+                  const modified = play.modifiedSuit || play.modifiedRank;
+                  const played = cardLabel(play.card.suit, play.card.rank);
+                  const effective = cardLabel(play.effectiveSuit, play.effectiveRank);
+                  return (
+                    <Text key={j} style={styles.line}>
+                      {seatName(play.playerId)}: {played}
+                      {modified && ` → ${effective} (${t('game.viaPowerTag')})`}
+                    </Text>
+                  );
+                })}
                 {trick.winnerId !== null && <Text style={styles.trickWinner}>{t('game.trickWonBy', { name: seatName(trick.winnerId) })}</Text>}
               </View>
             ))}

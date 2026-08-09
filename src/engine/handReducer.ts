@@ -54,7 +54,8 @@ function chooseSecretTrump(hand: HandState, playerId: PlayerId, cardId: string):
   if (hand.phase !== 'secretTrump') throw new Error('Not the secret trump phase');
   if (playerId !== hand.dealerId) throw new Error('Only the dealer chooses the secret trump');
   const card = findCard(hand.hands[playerId], cardId);
-  return { ...hand, trump: { history: [card.suit] }, phase: 'modeChoice' };
+  const trumpLog = [...hand.trumpLog, { suit: card.suit, source: 'secret' as const, playerId, cardId: card.id }];
+  return { ...hand, trump: { history: [card.suit] }, trumpLog, phase: 'modeChoice' };
 }
 
 function chooseMode(hand: HandState, playerId: PlayerId, mode: 'normal' | 'invertida'): HandState {
@@ -119,6 +120,8 @@ function playCard(
 
     const newHand = removeCard(hand.hands[playerId], giveCard.id).concat([takeCard]);
     const newCemetery = removeCard(hand.cemeteries[team], takeCard.id).concat([giveCard]);
+    const legalAfterSwap = legalCardIdsWithoutPower(hand, playerId, newHand);
+    if (!legalAfterSwap.includes(cardId)) throw new Error('Must follow suit with the hand resulting from the Copas swap');
     playedCardObj = findCard(newHand, cardId);
 
     const cemeteries: [PlayingCard[], PlayingCard[]] = [...hand.cemeteries] as [PlayingCard[], PlayingCard[]];
@@ -175,13 +178,28 @@ function playCard(
     .map((p) => p.playerId)
     .filter((pid) => {
       const pw = workingHand.powers[pid];
-      return !!pw && !pw.used && (pw.power === 'paus' || pw.power === 'joker');
+      if (!pw || pw.used || (pw.power !== 'paus' && pw.power !== 'joker')) return false;
+      return pausCouldChangeWinningTeam(updatedTrick, pid, workingHand.mode!, workingHand.trump!);
     });
 
   if (eligible.length === 0) {
     return resolveCurrentTrick(workingHand);
   }
   return { ...workingHand, phase: 'pausWindow', pausWindow: { trickIndex: updatedTrick.index, eligible, decided: [] } };
+}
+
+/** Paus only shifts one card's rank, so it can never be worth offering unless it would actually
+ * flip which TEAM wins the completed trick — boosting a card that already loses, or that
+ * already wins by more than enough margin, is never advantageous either way. */
+function pausCouldChangeWinningTeam(trick: Trick, playerId: PlayerId, mode: HandState['mode'], trump: NonNullable<HandState['trump']>): boolean {
+  const myPlay = trick.plays.find((p) => p.playerId === playerId)!;
+  const boostedRank = shiftedRank(myPlay.card.rank, mode!);
+  const hypotheticalPlays = trick.plays.map((p) =>
+    p.playerId === playerId ? { ...p, effectiveRank: boostedRank, modifiedRank: true } : p
+  );
+  const currentWinner = resolveTrickWinner(trick.plays, trick.ledSuit!, trump);
+  const hypotheticalWinner = resolveTrickWinner(hypotheticalPlays, trick.ledSuit!, trump);
+  return teamOf(currentWinner) !== teamOf(hypotheticalWinner);
 }
 
 function legalWithoutPowerCheck(hand: HandState, playerId: PlayerId, cardId: string): boolean {
@@ -279,7 +297,8 @@ function espadasDecision(
     if (!asJoker && pw.power !== 'espadas') throw new Error('Player does not hold the Espadas power');
     if (!newSuit) throw new Error('Must choose a trump suit');
     const powers = { ...hand.powers, [playerId]: { ...pw, used: true, ...(asJoker ? { usedAs: 'espadas' as const } : {}) } };
-    next = { ...hand, trump: { history: [...hand.trump!.history, newSuit] }, powers };
+    const trumpLog = [...hand.trumpLog, { suit: newSuit, source: 'espadas' as const, playerId }];
+    next = { ...hand, trump: { history: [...hand.trump!.history, newSuit] }, powers, trumpLog };
   }
 
   const decided = [...win.decided, playerId];

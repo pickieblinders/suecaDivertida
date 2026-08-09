@@ -34,7 +34,7 @@ describe('redactHandForViewer', () => {
     expect(otherView.trump).toEqual({ history: ['espadas'] });
   });
 
-  it('never reveals another seat\'s power type, only whether it has been used', () => {
+  it('never reveals another seat\'s power type while it is still unused, only whether it has been used', () => {
     const hand = dealHand(0, 1, 7);
     const withPowers = {
       ...hand,
@@ -51,5 +51,39 @@ describe('redactHandForViewer', () => {
 
     const ownView = redactHandForViewer(withPowers, 0);
     expect(ownView.powers[0]).toEqual({ power: 'espadas', used: false });
+  });
+
+  it('reveals a power to every seat once it has actually been used, joker included', () => {
+    const hand = dealHand(0, 1, 7);
+    const withPowers = {
+      ...hand,
+      powers: {
+        0: { power: 'espadas' as const, card: { id: 'x', power: 'espadas' as const, face: { kind: 'suited' as const, suit: 'espadas' as const, rank: '8' as const } }, used: true },
+        1: { power: 'joker' as const, card: { id: 'j', power: 'joker' as const, face: { kind: 'joker' as const } }, used: true, usedAs: 'copas' as const },
+        2: null,
+        3: null,
+      },
+    };
+
+    const otherView = redactHandForViewer(withPowers, 2);
+    expect(otherView.powers[0]).toEqual({ power: 'espadas', used: true });
+    expect(otherView.powers[1]).toEqual({ power: 'joker', used: true, usedAs: 'copas' });
+  });
+
+  it('never reveals which other seats are eligible for the Paus/Espadas windows, since that would leak who holds the power', () => {
+    const hand = dealHand(0, 1, 7);
+    const withWindows = {
+      ...hand,
+      phase: 'pausWindow' as const,
+      pausWindow: { trickIndex: 0, eligible: [0, 2] as (0 | 1 | 2 | 3)[], decided: [0] as (0 | 1 | 2 | 3)[] },
+      espadasWindow: { eligible: [1, 3] as (0 | 1 | 2 | 3)[], decided: [] as (0 | 1 | 2 | 3)[] },
+    };
+
+    const seat2View = redactHandForViewer(withWindows, 2);
+    expect(seat2View.pausWindow).toEqual({ trickIndex: 0, eligible: [2], decided: [] });
+    expect(seat2View.espadasWindow).toEqual({ eligible: [], decided: [] });
+
+    const seat0View = redactHandForViewer(withWindows, 0);
+    expect(seat0View.pausWindow).toEqual({ trickIndex: 0, eligible: [0], decided: [0] });
   });
 });
