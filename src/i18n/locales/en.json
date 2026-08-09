@@ -120,6 +120,8 @@
     "pausWindowPrompt": "The trick is complete. Want to change your card's strength?",
     "espadasWindowTitle": "Spades Power",
     "espadasWindowPrompt": "End of the 5th trick. Want to change the trump?",
+    "currentTrumpLabel": "Current trump",
+    "espadasAlreadyChanged": "⚡ {{name}} already changed the trump to {{suit}} this trick!",
     "chooseNewTrump": "Choose the new trump suit",
     "chooseNewSuit": "Choose the new suit for the card",
     "copasGive": "Choose the card you'll give up",

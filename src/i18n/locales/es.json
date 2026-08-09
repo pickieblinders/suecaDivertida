@@ -120,6 +120,8 @@
     "pausWindowPrompt": "La baza está completa. ¿Quieres cambiar la fuerza de tu carta?",
     "espadasWindowTitle": "Poder de Espadas",
     "espadasWindowPrompt": "Fin de la 5ª baza. ¿Quieres cambiar el triunfo?",
+    "currentTrumpLabel": "Triunfo actual",
+    "espadasAlreadyChanged": "⚡ ¡{{name}} ya cambió el triunfo a {{suit}} en esta baza!",
     "chooseNewTrump": "Elige el nuevo palo de triunfo",
     "chooseNewSuit": "Elige el nuevo palo para la carta",
     "copasGive": "Elige la carta que vas a entregar",

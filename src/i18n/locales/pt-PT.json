@@ -120,6 +120,8 @@
     "pausWindowPrompt": "A vaza está completa. Queres alterar a força da tua carta?",
     "espadasWindowTitle": "Poder de Espadas",
     "espadasWindowPrompt": "Fim da 5ª vaza. Queres mudar o trunfo?",
+    "currentTrumpLabel": "Trunfo atual",
+    "espadasAlreadyChanged": "⚡ {{name}} já mudou o trunfo para {{suit}} nesta vaza!",
     "chooseNewTrump": "Escolhe o novo naipe de trunfo",
     "chooseNewSuit": "Escolhe o novo naipe para a carta",
     "copasGive": "Escolhe a carta que vais dar",
