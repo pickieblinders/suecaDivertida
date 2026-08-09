@@ -102,7 +102,7 @@ describe('handReducer: Paus power window', () => {
       leaderId: 0,
       ledSuit: 'paus',
       winnerId: null,
-      plays: [play(0, 0, 'paus', 'Q'), play(1, 1, 'paus', 'K'), play(2, 2, 'paus', '2')],
+      plays: [play(0, 0, 'paus', 'J'), play(1, 1, 'paus', 'K'), play(2, 2, 'paus', '2')],
     };
     let hand = skeletonHand({
       hands: { 0: [], 1: [], 2: [], 3: [{ id: 'paus-3-3', suit: 'paus', rank: '3' }] },
@@ -122,7 +122,7 @@ describe('handReducer: Paus power window', () => {
     hand = handReducer(hand, { type: 'ACTIVATE_PAUS', playerId: 0 });
     expect(hand.phase).toBe('playing');
     expect(hand.pausWindow).toBeNull();
-    // Q (+2 positions) becomes '7', which now beats K -> player 0 wins instead of player 1.
+    // J (+2 positions) becomes '7', which now beats K -> player 0 wins instead of player 1.
     expect(hand.tricks[0].winnerId).toBe(0);
     expect(hand.cemeteries[0]).toHaveLength(4);
     expect(hand.powers[0]?.used).toBe(true);

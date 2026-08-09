@@ -5,14 +5,14 @@ export type Rank = 'A' | '2' | '3' | '4' | '5' | '6' | '7' | 'J' | 'Q' | 'K';
 export const RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', 'J', 'Q', 'K'];
 
 /** Weakest -> strongest trick-taking order. */
-export const STRENGTH_ORDER: Rank[] = ['2', '3', '4', '5', '6', 'J', 'Q', 'K', '7', 'A'];
+export const STRENGTH_ORDER: Rank[] = ['2', '3', '4', '5', '6', 'Q', 'J', 'K', '7', 'A'];
 
 export const CARD_POINTS: Record<Rank, number> = {
   A: 11,
   '7': 10,
   K: 4,
-  Q: 3,
-  J: 2,
+  J: 3,
+  Q: 2,
   '2': 0,
   '3': 0,
   '4': 0,
