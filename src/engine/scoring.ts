@@ -86,18 +86,22 @@ export function determineWinType(
 }
 
 export function computeFinalPoints(hand: HandState): {
+  cardPoints: [number, number];
   finalPoints: [number, number];
   tricksWon: [number, number];
   nonUseBonuses: { playerId: PlayerId; power: PowerType; bonus: number }[];
 } {
-  const basePoints: [number, number] = [
+  const cardPoints: [number, number] = [
     cardPointsTotal(hand.cemeteries[0]),
     cardPointsTotal(hand.cemeteries[1]),
   ];
   const nonUseBonuses = computeNonUseBonuses(hand);
-  const finalPoints: [number, number] = [...basePoints];
-  for (const b of nonUseBonuses) finalPoints[teamOf(b.playerId)] += b.bonus;
-  return { finalPoints, tricksWon: teamTricksWon(hand), nonUseBonuses };
+  // In Invertida, fewer points is better, so a "reward" for holding a power unused must lower
+  // the team's score instead of raising it — otherwise it would be a penalty, not a bonus.
+  const bonusSign = hand.mode === 'invertida' ? -1 : 1;
+  const finalPoints: [number, number] = [...cardPoints];
+  for (const b of nonUseBonuses) finalPoints[teamOf(b.playerId)] += bonusSign * b.bonus;
+  return { cardPoints, finalPoints, tricksWon: teamTricksWon(hand), nonUseBonuses };
 }
 
 export function handNeedsTieBreak(hand: HandState): boolean {
@@ -109,11 +113,12 @@ export function handNeedsTieBreak(hand: HandState): boolean {
 export function computeHandResult(hand: HandState, tieBreakPick: TeamId | null): HandResult {
   if (!hand.mode) throw new Error('Hand mode not chosen yet');
 
-  const { finalPoints, tricksWon, nonUseBonuses } = computeFinalPoints(hand);
+  const { cardPoints, finalPoints, tricksWon, nonUseBonuses } = computeFinalPoints(hand);
   const { winningTeam, winBonus, wasTieBreak } = determineWinType(hand.mode, finalPoints, tricksWon, tieBreakPick);
 
   return {
     mode: hand.mode,
+    cardPoints,
     teamPoints: finalPoints,
     teamTricksWon: tricksWon,
     nonUseBonuses,

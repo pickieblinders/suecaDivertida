@@ -28,6 +28,13 @@ export function HandResultModal() {
 
   const winnerIsHumanTeam = result.winningTeam === humanTeam;
   const teamLabel = winnerIsHumanTeam ? t('common.teamA') : t('common.teamB');
+  const bonusOf = (team: 0 | 1) => result.teamPoints[team] - result.cardPoints[team];
+  const hasBonuses = result.nonUseBonuses.length > 0;
+  // The hand's result is already decided by the time this modal shows, but match.matchScore
+  // itself only updates once the host dispatches CONTINUE_MATCH — project this hand's points
+  // onto it now so the score shown here doesn't look stale for the hand that was just won.
+  const projectedMatchScore: [number, number] = [...match.matchScore] as [number, number];
+  projectedMatchScore[result.winningTeam] += result.winBonus.matchPoints;
 
   return (
     <>
@@ -43,33 +50,61 @@ export function HandResultModal() {
             <Text style={styles.winType}>{t(`results.winType${capitalize(result.winBonus.type)}`)}</Text>
             <Text style={styles.matchPoints}>{t('results.matchPointsEarned', { points: result.winBonus.matchPoints })}</Text>
 
-            <View style={styles.scoreRow}>
-              <ScorePill label={t('common.teamA')} value={result.teamPoints[humanTeam]} />
-              <ScorePill label={t('common.teamB')} value={result.teamPoints[opponentTeam]} />
-            </View>
+            {hasBonuses ? (
+              <View style={styles.breakdown}>
+                <View style={styles.breakdownRow}>
+                  <Text style={styles.breakdownRowLabel} />
+                  <Text style={styles.breakdownColHeader}>{t('common.teamA')}</Text>
+                  <Text style={styles.breakdownColHeader}>{t('common.teamB')}</Text>
+                </View>
+                <View style={styles.breakdownRow}>
+                  <Text style={styles.breakdownRowLabel}>{t('results.cardPoints')}</Text>
+                  <Text style={styles.breakdownCell}>{result.cardPoints[humanTeam]}</Text>
+                  <Text style={styles.breakdownCell}>{result.cardPoints[opponentTeam]}</Text>
+                </View>
+                <View style={styles.breakdownRow}>
+                  <Text style={styles.breakdownRowLabel}>{t('results.powerBonus')}</Text>
+                  <Text style={styles.breakdownCell}>{formatSigned(bonusOf(humanTeam))}</Text>
+                  <Text style={styles.breakdownCell}>{formatSigned(bonusOf(opponentTeam))}</Text>
+                </View>
+                <View style={[styles.breakdownRow, styles.breakdownTotalRow]}>
+                  <Text style={styles.breakdownRowLabelTotal}>{t('results.total')}</Text>
+                  <Text style={styles.breakdownCellTotal}>{result.teamPoints[humanTeam]}</Text>
+                  <Text style={styles.breakdownCellTotal}>{result.teamPoints[opponentTeam]}</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.scoreRow}>
+                <ScorePill label={t('common.teamA')} value={result.teamPoints[humanTeam]} />
+                <ScorePill label={t('common.teamB')} value={result.teamPoints[opponentTeam]} />
+              </View>
+            )}
 
-            {result.nonUseBonuses.length > 0 && (
+            {hasBonuses && (
               <View style={styles.bonusList}>
-                {result.nonUseBonuses.map((b) =>
-                  b.playerId === humanPlayerId ? (
+                {result.nonUseBonuses.map((b) => {
+                  // The bonus is always a reward, but in Invertida (lower wins) that means
+                  // subtracting, not adding — match the sign already baked into teamPoints.
+                  const signedBonus = formatSigned(result.mode === 'invertida' ? -b.bonus : b.bonus);
+                  return b.playerId === humanPlayerId ? (
                     <Text key={b.playerId} style={styles.bonusLine}>
-                      {t('results.nonUseBonusYou', { power: t(`powers.${b.power}.name`), bonus: b.bonus })}
+                      {t('results.nonUseBonusYou', { power: t(`powers.${b.power}.name`), bonus: signedBonus })}
                     </Text>
                   ) : (
                     <Text key={b.playerId} style={styles.bonusLine}>
                       {t('results.nonUseBonusOther', {
                         name: seatNames?.[b.playerId] ?? `Bot ${b.playerId}`,
                         power: t(`powers.${b.power}.name`),
-                        bonus: b.bonus,
+                        bonus: signedBonus,
                       })}
                     </Text>
-                  )
-                )}
+                  );
+                })}
               </View>
             )}
 
             <Text style={styles.matchScore}>
-              {t('game.matchScore')}: {match.matchScore[humanTeam]} - {match.matchScore[opponentTeam]}
+              {t('game.matchScore')}: {projectedMatchScore[humanTeam]} - {projectedMatchScore[opponentTeam]}
             </Text>
 
             {isHost ? (
@@ -98,6 +133,10 @@ function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+function formatSigned(n: number): string {
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
 function ScorePill({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.pill}>
@@ -120,6 +159,14 @@ const styles = StyleSheet.create({
   pillValue: { color: '#fff', fontSize: 20, fontWeight: '800' },
   bonusList: { marginTop: 12 },
   bonusLine: { color: '#cfcfcf', fontSize: 12, textAlign: 'center' },
+  breakdown: { marginTop: 14, backgroundColor: '#ffffff0a', borderRadius: 10, padding: 10 },
+  breakdownRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
+  breakdownRowLabel: { flex: 1.3, color: '#cfcfcf', fontSize: 12 },
+  breakdownRowLabelTotal: { flex: 1.3, color: '#f4c542', fontSize: 12, fontWeight: '800' },
+  breakdownColHeader: { flex: 1, color: '#f4c542', fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  breakdownCell: { flex: 1, color: '#fff', fontSize: 13, textAlign: 'center' },
+  breakdownCellTotal: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  breakdownTotalRow: { marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#ffffff22' },
   matchScore: { color: '#fff', textAlign: 'center', marginTop: 14, fontWeight: '600' },
   waitingForHost: { color: '#cfcfcf', textAlign: 'center', marginTop: 16, fontStyle: 'italic' },
 });

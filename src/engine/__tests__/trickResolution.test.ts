@@ -87,7 +87,7 @@ describe('resolveTrickWinner', () => {
     const trump: TrumpState = { history: ['espadas'] };
     const plays = [
       play(0, 0, card('paus', 'A')), // original, unmodified Ace
-      // Boosted 7 (Normal mode, +2) overflows past 'A' strength — genuinely stronger, not a tie.
+      // A Paus boost that overflows past 'A' strength — genuinely stronger, not a tie.
       play(1, 1, card('paus', '7'), { effectiveRank: 'A', effectiveStrength: strengthIndex('A') + 2, modifiedRank: true }),
       play(2, 2, card('paus', '2')),
       play(3, 3, card('paus', '3')),

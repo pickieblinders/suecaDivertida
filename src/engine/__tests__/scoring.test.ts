@@ -85,6 +85,34 @@ describe('computeNonUseBonuses', () => {
   });
 });
 
+describe('non-use bonus sign depends on mode', () => {
+  function handWithBonus(mode: 'normal' | 'invertida'): HandState {
+    return baseHand({
+      mode,
+      powers: {
+        0: { power: 'paus', card: { id: 'p1', power: 'paus', face: { kind: 'suited', suit: 'paus', rank: '8' } }, used: false },
+        1: null,
+        2: null,
+        3: null,
+      },
+      cemeteries: [[card('a', 'K')], []], // team 0: 4 card points, team 1: 0
+      tricks: [trickWonBy(0, 0)],
+    });
+  }
+
+  it('Normal: an unused power adds its bonus to the final score', () => {
+    const result = computeHandResult(handWithBonus('normal'), null);
+    expect(result.cardPoints).toEqual([4, 0]);
+    expect(result.teamPoints).toEqual([9, 0]); // 4 + 5
+  });
+
+  it('Invertida: an unused power subtracts its bonus from the final score, since lower wins', () => {
+    const result = computeHandResult(handWithBonus('invertida'), null);
+    expect(result.cardPoints).toEqual([4, 0]);
+    expect(result.teamPoints).toEqual([-1, 0]); // 4 - 5
+  });
+});
+
 describe('handNeedsTieBreak / computeHandResult', () => {
   it('detects an exact final-points tie and lets a tie-break resolve it', () => {
     const hand2 = baseHand({

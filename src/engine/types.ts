@@ -151,6 +151,11 @@ export interface WinBonus {
 
 export interface HandResult {
   mode: GameMode;
+  /** Points made from cards alone (cemetery contents), before any power non-use bonus. */
+  cardPoints: [number, number];
+  /** Final points after non-use bonuses are applied — cardPoints plus (Normal) or minus
+   * (Invertida, where lower is better) each team's bonuses. This is what actually decides the
+   * hand's winner. */
   teamPoints: [number, number];
   teamTricksWon: [number, number];
   nonUseBonuses: { playerId: PlayerId; power: PowerType; bonus: number }[];

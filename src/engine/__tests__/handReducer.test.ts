@@ -203,7 +203,7 @@ describe('handReducer: Paus power window', () => {
       tricks: [trick],
     });
 
-    // A boosted 7 (+2 positions, normal mode) is one of the two ranks (7 and A) whose boost
+    // A boosted 7 (+3 positions, normal mode) is one of the three ranks (K, 7 and A) whose boost
     // overflows past 'A' strength instead of clamping to it — it genuinely beats a real Ace, so
     // the window should open, and activating it should flip the trick to player 0.
     hand = handReducer(hand, { type: 'PLAY_CARD', playerId: 0, cardId: 'paus-7-0' });
@@ -215,7 +215,7 @@ describe('handReducer: Paus power window', () => {
     expect(hand.tricks[0].winnerId).toBe(0);
   });
 
-  it('still never opens the window on a genuine tie — boosting a King only reaches Ace strength exactly, not past it', () => {
+  it('a boosted King also overflows past Ace strength and beats a real Ace outright', () => {
     const trick: Trick = {
       index: 0,
       leaderId: 1,
@@ -234,10 +234,40 @@ describe('handReducer: Paus power window', () => {
       tricks: [trick],
     });
 
-    // A boosted King (+2 positions) lands exactly on 'A' strength — unlike 7 and A, it doesn't
-    // overflow past it. On that exact tie the original (unmodified) Ace still wins, so the boost
-    // can never flip the trick and the window should never even open.
+    // A boosted King (+3 positions, normal mode) now overflows past 'A' strength by one step —
+    // it genuinely beats a real Ace, so the window should open and flip the trick to player 0.
     hand = handReducer(hand, { type: 'PLAY_CARD', playerId: 0, cardId: 'paus-K-0' });
+    expect(hand.phase).toBe('pausWindow');
+    expect(hand.pausWindow?.eligible).toEqual([0]);
+
+    hand = handReducer(hand, { type: 'ACTIVATE_PAUS', playerId: 0 });
+    expect(hand.phase).toBe('playing');
+    expect(hand.tricks[0].winnerId).toBe(0);
+  });
+
+  it('still never opens the window on a genuine tie — boosting a Jack only reaches Ace strength exactly, not past it', () => {
+    const trick: Trick = {
+      index: 0,
+      leaderId: 1,
+      ledSuit: 'paus',
+      winnerId: null,
+      plays: [play(1, 0, 'paus', 'A'), play(2, 1, 'paus', '3'), play(3, 2, 'paus', '4')],
+    };
+    let hand = skeletonHand({
+      hands: { 0: [{ id: 'paus-J-0', suit: 'paus', rank: 'J' }], 1: [], 2: [], 3: [] },
+      powers: {
+        0: { power: 'paus', card: { id: 'pw0', power: 'paus', face: { kind: 'suited', suit: 'paus', rank: '8' } }, used: false },
+        1: null,
+        2: null,
+        3: null,
+      },
+      tricks: [trick],
+    });
+
+    // A boosted Jack (+3 positions) lands exactly on 'A' strength — unlike K, 7 and A, it
+    // doesn't overflow past it. On that exact tie the original (unmodified) Ace still wins, so
+    // the boost can never flip the trick and the window should never even open.
+    hand = handReducer(hand, { type: 'PLAY_CARD', playerId: 0, cardId: 'paus-J-0' });
     expect(hand.phase).toBe('playing');
     expect(hand.pausWindow).toBeNull();
     expect(hand.powers[0]?.used).toBe(false);

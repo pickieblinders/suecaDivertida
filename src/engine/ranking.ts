@@ -9,15 +9,16 @@ export function strengthIndex(rank: Rank): number {
   return STRENGTH_INDEX[rank];
 }
 
-/** The strength a Paus-power activation shifts a card to: +2 positions (Normal) or -2
- * (Invertida) — deliberately NOT clamped to the existing 10 ranks. Only the two edge ranks (7
- * and A, whose +2 would land past the strongest existing rank) actually go out of range; every
- * other rank's shift stays within it. That's the whole point of the power at the top end: a
- * boosted 7 or A ends up genuinely stronger than a real Ace, not merely tied with one — there's
- * just no card face to show for "beyond Ace", so display code should still cap at 'A'/'2' via
- * {@link shiftedRank} while comparisons use this raw number. */
+/** The strength a Paus-power activation shifts a card to: +3 positions (Normal) or -3
+ * (Invertida) — deliberately NOT clamped to the existing 10 ranks. Only the edge ranks whose
+ * shift would land past the strongest (or weakest) existing rank actually go out of range;
+ * every other rank's shift stays within it. That's the whole point of the power at the
+ * boundary: a boosted card can end up genuinely stronger (or weaker) than a real Ace (or 2),
+ * not merely tied with one — there's just no card face to show for "beyond Ace"/"below 2", so
+ * display code should still cap at 'A'/'2' via {@link shiftedRank} while comparisons use this
+ * raw number. */
 export function shiftedStrength(rank: Rank, mode: GameMode): number {
-  const delta = mode === 'normal' ? 2 : -2;
+  const delta = mode === 'normal' ? 3 : -3;
   return STRENGTH_INDEX[rank] + delta;
 }
 
